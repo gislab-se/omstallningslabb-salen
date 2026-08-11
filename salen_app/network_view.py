@@ -323,9 +323,10 @@ def pyvis_html(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> str 
     )
     for node in nodes:
         tooltip = (
-            f"<b>{node['label']}</b><br>{node.get('title') or node['kind']}"
-            f"<br><b>Källa:</b> {node.get('source', 'Ej angiven')}"
-            f"<br><b>Status:</b> {node.get('status', 'Ej angiven')}"
+            f"{node['label']}\n\n"
+            f"{node.get('title') or node['kind']}\n\n"
+            f"Källa: {node.get('source', 'Ej angiven')}\n"
+            f"Status: {node.get('status', 'Ej angiven')}"
         )
         network.add_node(
             node["id"],
@@ -337,9 +338,10 @@ def pyvis_html(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> str 
         )
     for edge in edges:
         edge_tooltip = (
-            f"<b>{edge['relation']}</b><br>{edge.get('explanation', '')}"
-            f"<br><b>Källa:</b> {edge.get('data_source', 'Ej angiven')}"
-            f"<br><b>Status:</b> {edge.get('status', 'Ej angiven')}"
+            f"{edge['relation']}\n\n"
+            f"{edge.get('explanation', '')}\n\n"
+            f"Källa: {edge.get('data_source', 'Ej angiven')}\n"
+            f"Status: {edge.get('status', 'Ej angiven')}"
         )
         network.add_edge(
             edge["source"],
@@ -358,7 +360,24 @@ def pyvis_html(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> str 
         }
         """
     )
-    return network.generate_html(notebook=False)
+    html = network.generate_html(notebook=False)
+    tooltip_style = """
+    <style>
+      div.vis-tooltip {
+        max-width: 430px !important;
+        white-space: pre-line !important;
+        overflow-wrap: anywhere;
+        padding: 12px 14px !important;
+        border: 1px solid #A9B8B3 !important;
+        border-radius: 8px !important;
+        background: rgba(255, 255, 252, 0.98) !important;
+        color: #18332D !important;
+        font: 14px/1.4 Arial, sans-serif !important;
+        box-shadow: 0 4px 14px rgba(24, 51, 45, 0.16) !important;
+      }
+    </style>
+    """
+    return html.replace("</head>", f"{tooltip_style}</head>")
 
 
 def mermaid_definition(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> str:

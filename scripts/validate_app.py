@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 
 from salen_app.catalog import PACKAGE_DELIVERY_PROFILE, PACKAGE_SERVICE_POINTS, PLACES
 from salen_app.map_view import SATELLITE_MAP_STYLE_URL, SATELLITE_TILE_URL, build_deck
-from salen_app.network_view import network_for_place, node_size_for_count
+from salen_app.network_view import network_for_place, node_size_for_count, pyvis_html
 from salen_app.project_card import build_project_card
 from salen_app.spatial_context import (
     DEFAULT_BOREAL_META,
@@ -166,6 +166,11 @@ def validate_core() -> None:
     )
     assert len(nodes) > 5
     assert len(edges) > 4
+    network_html = pyvis_html(nodes, edges)
+    if network_html is not None:
+        assert "white-space: pre-line" in network_html
+        assert "max-width: 430px" in network_html
+        assert "<b>Källa:</b>" not in network_html
 
     enriched_nodes, enriched_edges = network_for_place(
         "hundfjallet",
