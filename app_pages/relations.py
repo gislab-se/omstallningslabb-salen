@@ -10,9 +10,11 @@ from salen_app.holiday_home_areas import load_holiday_home_areas
 from salen_app.network_view import mermaid_definition, network_for_place, pyvis_html
 from salen_app.shared_sidebar import render_shared_sidebar
 from salen_app.spatial_context import (
+    BOREAL_LAYER_LABEL,
     LAYER_CONFIG,
     LAYER_LABEL_TO_ID,
     distance_km,
+    load_boreal_overlay,
     load_context_layers,
 )
 from salen_app.third_places import load_third_places
@@ -145,6 +147,14 @@ if "Natur och landskap" in relations:
         for layer_id, layer in context_result.get("layers", {}).items()
         if layer.get("features")
     ]
+    if BOREAL_LAYER_LABEL in selected_labels:
+        boreal_overlay = load_boreal_overlay(
+            study_radius_km,
+            float(place["lat"]),
+            float(place["lon"]),
+        )
+        if boreal_overlay.get("statistics"):
+            data_context["boreal_statistics"] = boreal_overlay["statistics"]
 
 if "Egna kartobjekt" in relations:
     drawn_features = st.session_state.get("workshop_geographic_features", [])
@@ -162,6 +172,24 @@ if "Egna kartobjekt" in relations:
 if not relations:
     st.info("Välj minst en typ av samband för att visa grafen.", icon=":material/hub:")
 else:
+    boreal_statistics = data_context.get("boreal_statistics")
+    if isinstance(boreal_statistics, dict):
+        with st.container(border=True):
+            st.markdown("**Skoglig värdekärna inom arbetsområdet**")
+            statistics_columns = st.columns(4)
+            statistics_columns[0].metric("Lägsta", f"{boreal_statistics['minimum']} %")
+            statistics_columns[1].metric("Högsta", f"{boreal_statistics['maximum']} %")
+            statistics_columns[2].metric(
+                "Median", f"{str(boreal_statistics['median']).replace('.', ',')} %"
+            )
+            statistics_columns[3].metric(
+                "Medel", f"{str(boreal_statistics['mean']).replace('.', ',')} %"
+            )
+            st.caption(
+                "Statistiken beräknas från giltiga rasterpixlar i den valda cirkeln. "
+                "Värdet anger täthet av skogliga värdekärnor i procent."
+            )
+
     nodes, edges = network_for_place(selected_id, relations, data_context)
     metrics = st.columns(3)
     metrics[0].metric("Noder", len(nodes))

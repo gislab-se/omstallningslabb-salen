@@ -204,6 +204,51 @@ def load_boreal_overlay(
     )
     cropped.putalpha(ImageChops.multiply(cropped.getchannel("A"), mask))
 
+    statistics_result: dict[str, float | int] | None = None
+    sample_image_path = config_path.parent / str(config.get("sample_image", ""))
+    if sample_image_path.exists():
+        sample_image = Image.open(sample_image_path).convert("LA")
+        if sample_image.size == image.size:
+            sample_crop = sample_image.crop((min_x, min_y, max_x, max_y))
+            values, source_alpha = sample_crop.split()
+            valid_mask = ImageChops.multiply(source_alpha, mask)
+            histogram = values.histogram(mask=valid_mask)
+            raster_min = int(config.get("raster_min", 1))
+            raster_max = int(config.get("raster_max", 94))
+            valid_counts = histogram[raster_min : raster_max + 1]
+            pixel_count = sum(valid_counts)
+            if pixel_count:
+                minimum = next(
+                    value for value in range(raster_min, raster_max + 1) if histogram[value]
+                )
+                maximum = next(
+                    value
+                    for value in range(raster_max, raster_min - 1, -1)
+                    if histogram[value]
+                )
+                middle_positions = {(pixel_count - 1) // 2, pixel_count // 2}
+                middle_values: list[int] = []
+                cumulative = 0
+                for value in range(raster_min, raster_max + 1):
+                    next_cumulative = cumulative + histogram[value]
+                    middle_values.extend(
+                        value
+                        for position in sorted(middle_positions)
+                        if cumulative <= position < next_cumulative
+                    )
+                    cumulative = next_cumulative
+                    if len(middle_values) == len(middle_positions):
+                        break
+                median = sum(middle_values) / len(middle_values)
+                mean = sum(value * histogram[value] for value in range(256)) / pixel_count
+                statistics_result = {
+                    "minimum": minimum,
+                    "maximum": maximum,
+                    "median": round(median, 1),
+                    "mean": round(mean, 1),
+                    "pixel_count": pixel_count,
+                }
+
     buffer = io.BytesIO()
     cropped.save(buffer, format="PNG", optimize=True)
     image_data = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
@@ -218,6 +263,7 @@ def load_boreal_overlay(
         "bounds": [crop_west, _inverse_mercator_y(crop_south_y), crop_east, _inverse_mercator_y(crop_north_y)],
         "raster_min": int(config.get("raster_min", 1)),
         "raster_max": int(config.get("raster_max", 94)),
+        "statistics": statistics_result,
         "report_url": "https://geodata.naturvardsverket.se/nedladdning/Skog/Slutrapport_Landskapsanalys_av_skogliga_vardekarnor_i_boreal_region.pdf",
     }
 

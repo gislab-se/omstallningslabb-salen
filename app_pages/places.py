@@ -519,6 +519,17 @@ with detail_column:
                     st.markdown("**Skoglig värdekärna**")
                     if boreal_overlay.get("available"):
                         st.caption("Täthetsraster 1–94, maskerat till arbetsområdet.")
+                        statistics = boreal_overlay.get("statistics")
+                        if statistics:
+                            statistic_columns = st.columns(4)
+                            statistic_columns[0].metric("Lägsta", f"{statistics['minimum']} %")
+                            statistic_columns[1].metric("Högsta", f"{statistics['maximum']} %")
+                            statistic_columns[2].metric(
+                                "Median", f"{str(statistics['median']).replace('.', ',')} %"
+                            )
+                            statistic_columns[3].metric(
+                                "Medel", f"{str(statistics['mean']).replace('.', ',')} %"
+                            )
                         for value_range, _ in BOREAL_LEGEND_ITEMS:
                             st.markdown(f"- Täthetsklass {value_range}")
                         st.markdown(f"[Läs metodrapporten]({boreal_overlay['report_url']})")

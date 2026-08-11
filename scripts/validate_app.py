@@ -141,6 +141,12 @@ def validate_core() -> None:
         assert overlay["available"]
         assert overlay["image"].startswith("data:image/png;base64,")
         assert len(overlay["bounds"]) == 4
+        statistics = overlay["statistics"]
+        assert statistics is not None
+        assert 1 <= statistics["minimum"] <= statistics["maximum"] <= 94
+        assert statistics["minimum"] <= statistics["median"] <= statistics["maximum"]
+        assert statistics["minimum"] <= statistics["mean"] <= statistics["maximum"]
+        assert statistics["pixel_count"] > 0
         overlay_deck = build_deck(
             PLACES,
             "tandadalen",
@@ -221,12 +227,20 @@ def validate_core() -> None:
                     "count": 13,
                     "source": "Testkälla",
                 },
-            ]
+            ],
+            "boreal_statistics": {
+                "minimum": 1,
+                "maximum": 42,
+                "median": 7.0,
+                "mean": 9.4,
+                "pixel_count": 1_000,
+            },
         },
     )
     landscape_labels = {node["label"] for node in landscape_nodes}
     assert {"Fjällandskap", "Älvdalslandskap"}.issubset(landscape_labels)
     assert "Skyddad natur · 13 områden" in landscape_labels
+    assert "Skoglig värdekärna · medel 9,4 %" in landscape_labels
 
     card = build_project_card({"title": "Validering", "place": "Sälenfjällen"})
     assert "# Projektkort: Validering" in card

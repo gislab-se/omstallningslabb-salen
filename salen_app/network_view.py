@@ -263,6 +263,29 @@ def network_for_place(
             "Beräknat överlapp – aktualitet ska kontrolleras",
         )
 
+    if "Natur och landskap" in selected_relations and context.get("boreal_statistics"):
+        item = context["boreal_statistics"]
+        node_id = "gis:skoglig-vardekarna"
+        median_label = str(item["median"]).replace(".", ",")
+        mean_label = str(item["mean"]).replace(".", ",")
+        add_node(
+            node_id,
+            f"Skoglig värdekärna · medel {mean_label} %",
+            "GIS-lager",
+            f"Täthet inom arbetsområdet: lägsta {item['minimum']} %, högsta "
+            f"{item['maximum']} %, median {median_label} % och medel {mean_label} %.",
+            size=23,
+            source="Naturvårdsverkets landskapsanalys av skogliga värdekärnor",
+            status="Rasterstatistik beräknad inom valt arbetsområde",
+        )
+        add_edge(
+            node_id,
+            "Natur och landskap",
+            "Täthet av skogliga värdekärnor inom arbetsområdet.",
+            "Naturvårdsverkets landskapsanalys av skogliga värdekärnor",
+            "Beräknad rasterstatistik – aktualitet ska kontrolleras",
+        )
+
     for item in context.get("drawn_objects", []) if "Egna kartobjekt" in selected_relations else []:
         node_id = f"drawing:{item['id']}"
         add_node(
