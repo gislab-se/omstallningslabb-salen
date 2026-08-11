@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from salen_app.workshop_geography import geography_summary
+
 
 def build_project_card(values: Mapping[str, object]) -> str:
     indicators = values.get("indicators") or []
     data_needs = values.get("data_needs") or []
     indicator_lines = "\n".join(f"- {item}" for item in indicators) or "- Behöver formuleras"
     data_lines = "\n".join(f"- {item}" for item in data_needs) or "- Behöver kartläggas"
+    geography_lines = geography_summary(list(values.get("geographic_features") or []))
 
     return f"""# Projektkort: {values.get('title') or 'Arbetsnamn saknas'}
 
@@ -29,6 +32,10 @@ def build_project_card(values: Mapping[str, object]) -> str:
 ## Test eller experiment
 
 {values.get('test') or 'Behöver formuleras.'}
+
+## Geografiska objekt
+
+{geography_lines}
 
 ## Tänkbara indikatorer
 
@@ -54,4 +61,3 @@ def build_project_card(values: Mapping[str, object]) -> str:
 
 Arbetsutkast skapat i Projektverkstad Sälenfjällen. Innehållet är ett diskussionsunderlag, inte en färdig ansökan.
 """
-

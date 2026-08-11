@@ -13,6 +13,8 @@ st.set_page_config(
 st.session_state.setdefault("selected_place_id", "vastra_trollbacken")
 st.session_state.setdefault("project_card_markdown", "")
 st.session_state.setdefault("workshop_prefill", {})
+st.session_state.setdefault("workshop_geographic_features", [])
+st.session_state.setdefault("workshop_pending_geometry", None)
 
 page = st.navigation(
     [

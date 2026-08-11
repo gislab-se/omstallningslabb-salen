@@ -25,6 +25,7 @@ from salen_app.spatial_context import (
     load_boreal_overlay,
     load_context_layers,
 )
+from salen_app.workshop_geography import feature_collection, geography_summary, make_feature
 
 
 def validate_core() -> None:
@@ -110,6 +111,18 @@ def validate_core() -> None:
     card = build_project_card({"title": "Validering", "place": "Sälenfjällen"})
     assert "# Projektkort: Validering" in card
     assert "GISlab" in card
+
+    map_feature = make_feature(
+        {"type": "Point", "coordinates": [13.2, 61.15]},
+        {"title": "Testpunkt", "status": "Idé"},
+    )
+    assert feature_collection([map_feature])["type"] == "FeatureCollection"
+    assert "Punkt: Testpunkt" in geography_summary([map_feature])
+    geographic_card = build_project_card(
+        {"title": "Karttest", "geographic_features": [map_feature]}
+    )
+    assert "## Geografiska objekt" in geographic_card
+    assert "Testpunkt" in geographic_card
 
 
 def validate_streamlit_pages() -> None:
