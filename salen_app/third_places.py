@@ -49,8 +49,8 @@ def _display_type(tags: dict[str, str]) -> str:
 
 
 @st.cache_data(show_spinner=False, ttl=21_600, max_entries=16)
-def load_third_places(latitude: float, longitude: float, radius_km: int) -> dict[str, Any]:
-    """Fetch likely third places from OSM. Results are candidates, not verified classifications."""
+def _fetch_third_places(latitude: float, longitude: float, radius_km: int) -> dict[str, Any]:
+    """Fetch and cache successful OSM responses. Exceptions must not be cached."""
     query_radius_km = min(max(int(radius_km), 1), MAX_QUERY_RADIUS_KM)
     radius_m = query_radius_km * 1_000
     query = f"""
@@ -68,16 +68,8 @@ def load_third_places(latitude: float, longitude: float, radius_km: int) -> dict
         data=urlencode({"data": query}).encode("utf-8"),
         headers={"User-Agent": "omstallningslabb-salen/0.1 (kontakt: gislab.se)"},
     )
-    try:
-        with urlopen(request, timeout=40) as response:
-            payload = json.load(response)
-    except Exception as error:
-        return {
-            "available": False,
-            "places": [],
-            "message": f"OSM kunde inte hämtas: {error}",
-            "query_radius_km": query_radius_km,
-        }
+    with urlopen(request, timeout=40) as response:
+        payload = json.load(response)
 
     places: list[dict[str, Any]] = []
     seen: set[tuple[str, str, int, int]] = set()
@@ -119,3 +111,22 @@ def load_third_places(latitude: float, longitude: float, radius_km: int) -> dict
         "query_radius_km": query_radius_km,
         "requested_radius_km": int(radius_km),
     }
+
+
+def load_third_places(latitude: float, longitude: float, radius_km: int) -> dict[str, Any]:
+    """Return likely third places without caching temporary Overpass failures."""
+    query_radius_km = min(max(int(radius_km), 1), MAX_QUERY_RADIUS_KM)
+    try:
+        return _fetch_third_places(latitude, longitude, radius_km)
+    except Exception as error:
+        return {
+            "available": False,
+            "places": [],
+            "message": f"OSM kunde inte hämtas just nu: {error}",
+            "query_radius_km": query_radius_km,
+            "requested_radius_km": int(radius_km),
+        }
+
+
+def clear_third_places_cache() -> None:
+    _fetch_third_places.clear()

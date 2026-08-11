@@ -23,7 +23,12 @@ from salen_app.spatial_context import (
     load_boreal_overlay,
     load_context_layers,
 )
-from salen_app.third_places import CATEGORY_COLORS, OSM_ATTRIBUTION_URL, load_third_places
+from salen_app.third_places import (
+    CATEGORY_COLORS,
+    OSM_ATTRIBUTION_URL,
+    clear_third_places_cache,
+    load_third_places,
+)
 
 
 st.caption("Sälenfjällen · geografisk projektverkstad")
@@ -407,6 +412,13 @@ with detail_column:
                 st.caption("Aktivera Möjliga tredje platser (OSM) i vänsterpanelen.")
             elif not third_place_result.get("available"):
                 st.warning(third_place_result.get("message", "OSM-lagret kunde inte läsas."))
+                if st.button(
+                    "Försök hämta OSM igen",
+                    icon=":material/refresh:",
+                    key="retry_third_places",
+                ):
+                    clear_third_places_cache()
+                    st.rerun()
             elif not visible_third_places:
                 st.caption("Inga möjliga tredje platser hittades inom arbetsområdet.")
             else:
