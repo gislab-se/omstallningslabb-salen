@@ -5,11 +5,11 @@ from collections import Counter
 import streamlit as st
 
 from salen_app.building_use import load_building_use
-from salen_app.catalog import PACKAGE_SERVICE_POINTS, PLACES, place_by_id
+from salen_app.catalog import PACKAGE_SERVICE_POINTS, place_by_id
 from salen_app.holiday_home_areas import load_holiday_home_areas
 from salen_app.network_view import mermaid_definition, network_for_place, pyvis_html
+from salen_app.shared_sidebar import render_shared_sidebar
 from salen_app.spatial_context import (
-    BACKGROUND_LAYER_LABELS,
     LAYER_CONFIG,
     LAYER_LABEL_TO_ID,
     distance_km,
@@ -35,59 +35,22 @@ with st.expander("Vad bygger Sambandskartan på?", expanded=False, icon=":materi
         "verifieringsstatus visas vid hover och i tabellen under grafen."
     )
 
-place_names = {place["id"]: place["name"] for place in PLACES}
-selected_id = st.selectbox(
-    "Fokuserad plats",
-    options=list(place_names),
-    format_func=place_names.get,
-    key="selected_place_id",
-    persist_state="session",
-)
-
-relation_options = [
-    "Geografiska kopplingar",
-    "Mobilitet",
-    "Aktörer",
-    "Målgrupper",
-    "Systemutmaningar",
-    "Tredje platser",
-    "Bebyggelse och boende",
-    "Service",
-    "Natur och landskap",
-    "Egna kartobjekt",
-]
-relations = st.pills(
-    "Samband i grafen",
-    relation_options,
-    default=[
-        "Mobilitet",
-        "Aktörer",
-        "Målgrupper",
-        "Systemutmaningar",
-        "Service",
-        "Natur och landskap",
-    ],
-    selection_mode="multi",
-    key="network_relations_v2",
-    persist_state="session",
-)
+sidebar = render_shared_sidebar()
+selected_id = sidebar["selected_id"]
+relations = sidebar["relations"]
 
 active_map_layers: list[str] = []
-if st.session_state.get("places_connections", True):
+if sidebar["show_connections"]:
     active_map_layers.append("Geografiska kopplingar")
-if st.session_state.get("package_service", True):
+if sidebar["show_package_service"]:
     active_map_layers.append("Paketservice")
-if st.session_state.get("third_places_osm", True):
+if sidebar["show_third_places"]:
     active_map_layers.append("Tredje platser")
-if st.session_state.get("holiday_home_areas_scb", True):
+if sidebar["show_holiday_home_areas"]:
     active_map_layers.append("Fritidshusområden")
-if st.session_state.get("building_use_osm", False):
+if sidebar["show_building_use"]:
     active_map_layers.append("Byggnadstyper")
-active_map_layers.extend(
-    label
-    for index, label in enumerate(BACKGROUND_LAYER_LABELS)
-    if st.session_state.get(f"context_layer_{index}", False)
-)
+active_map_layers.extend(sidebar["selected_layer_labels"])
 
 with st.expander("Gemensamt urval för karta och Sambandskarta", expanded=True, icon=":material/layers:"):
     st.caption(
@@ -113,8 +76,7 @@ with st.expander("Gemensamt urval för karta och Sambandskarta", expanded=True, 
             st.caption("Inga samband är valda.")
 
 place = place_by_id(selected_id)
-map_context = st.session_state.get("workshop_map_context", {})
-study_radius_km = int(map_context.get("study_radius_km", st.session_state.get("study_radius_km", 15)))
+study_radius_km = int(sidebar["study_radius_km"])
 st.caption(
     f"{place['kind']} · {place['summary']} · datan summeras inom {study_radius_km} km"
 )
@@ -162,20 +124,7 @@ if "Service" in relations:
     data_context["package_service"] = {"count": package_count}
 
 if "Natur och landskap" in relations:
-    has_live_layer_selection = any(
-        f"context_layer_{index}" in st.session_state
-        for index, _ in enumerate(BACKGROUND_LAYER_LABELS)
-    )
-    selected_labels = (
-        [
-            label
-            for index, label in enumerate(BACKGROUND_LAYER_LABELS)
-            if st.session_state.get(f"context_layer_{index}", False)
-        ]
-        if has_live_layer_selection
-        else map_context.get("selected_layer_labels")
-        or [config["label"] for config in LAYER_CONFIG.values()]
-    )
+    selected_labels = sidebar["selected_layer_labels"]
     selected_layer_ids = tuple(
         LAYER_LABEL_TO_ID[label] for label in selected_labels if label in LAYER_LABEL_TO_ID
     )

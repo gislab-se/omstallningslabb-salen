@@ -29,7 +29,9 @@ page = st.navigation(
     position="top",
 )
 
-if page.title != "Platser och samband":
+shared_tool_pages = {"Platser och samband", "Sambandskarta", "Projektverkstad"}
+
+if page.title not in shared_tool_pages:
     with st.sidebar:
         st.subheader("Inför den 10 augusti")
         st.badge("Version 0.1 – arbetsmaterial", color="green", icon=":material/construction:")

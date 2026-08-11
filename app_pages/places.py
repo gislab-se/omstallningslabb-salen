@@ -26,7 +26,6 @@ from salen_app.holiday_home_areas import (
     load_holiday_home_areas,
 )
 from salen_app.spatial_context import (
-    BACKGROUND_LAYER_LABELS,
     BOREAL_LAYER_LABEL,
     BOREAL_LEGEND_ITEMS,
     LAYER_CONFIG,
@@ -41,6 +40,7 @@ from salen_app.third_places import (
     clear_third_places_cache,
     load_third_places,
 )
+from salen_app.shared_sidebar import render_shared_sidebar
 
 
 st.caption("Sälenfjällen · geografisk projektverkstad")
@@ -53,112 +53,17 @@ with st.container(border=True, horizontal=True, vertical_alignment="center", gap
     st.markdown(":material/check_circle: **Arbetsytan är klar**")
     st.caption("Välj arbetsområde och lager i verktygspanelen. Kartan och resultatet uppdateras direkt.")
 
-place_names = {place["id"]: place["name"] for place in PLACES}
-kind_options = sorted({place["kind"] for place in PLACES})
-
-with st.sidebar:
-    st.caption("SÄLENFJÄLLEN · PROJEKTVERKSTAD")
-    st.subheader(":material/tune: Kartverktyg")
-    st.caption("Öppna eller stäng varje verktygsgrupp med pilen.")
-    selected_id = st.selectbox(
-        "Fokuserad plats",
-        options=list(place_names),
-        format_func=place_names.get,
-        key="selected_place_id",
-        persist_state="session",
-    )
-
-    with st.expander("Arbetsområde", expanded=True, icon=":material/radar:"):
-        study_radius_km = st.slider(
-            "Radie",
-            min_value=1,
-            max_value=100,
-            value=15,
-            step=1,
-            format="%d km",
-            key="study_radius_km",
-            persist_state="session",
-        )
-        show_study_area = st.checkbox(
-            "Visa områdets gräns",
-            value=True,
-            key="show_study_area",
-            persist_state="session",
-        )
-    with st.expander("Projektlager", expanded=False, icon=":material/location_on:"):
-        st.caption("Projektplatser")
-        selected_kinds = [
-            kind
-            for index, kind in enumerate(kind_options)
-            if st.checkbox(
-                kind,
-                value=True,
-                key=f"place_kind_{index}",
-                persist_state="session",
-            )
-        ]
-        st.caption("Övriga projektlager")
-        show_connections = st.checkbox(
-            "Geografiska kopplingar",
-            value=True,
-            key="places_connections",
-            persist_state="session",
-        )
-        show_package_service = st.checkbox(
-            "Paketservice 2026",
-            value=True,
-            key="package_service",
-            persist_state="session",
-        )
-        show_third_places = st.checkbox(
-            "Möjliga tredje platser (OSM)",
-            value=True,
-            key="third_places_osm",
-            persist_state="session",
-            help="Caféer, samlingslokaler, aktivitet, handel och besöksboende. Behöver verifieras.",
-        )
-
-    with st.expander("GIS-lager", expanded=False, icon=":material/layers:"):
-        st.caption("Natur, kultur och landskap")
-        default_context_layers = {
-            "Landskapstyp",
-            "Landskapskaraktär",
-            "Riksintresse kulturmiljövård",
-            "Riksintresse rörligt friluftsliv",
-            BOREAL_LAYER_LABEL,
-        }
-        selected_layer_labels = [
-            label
-            for index, label in enumerate(BACKGROUND_LAYER_LABELS)
-            if st.checkbox(
-                label,
-                value=label in default_context_layers,
-                key=f"context_layer_{index}",
-                persist_state="session",
-            )
-        ]
-        st.caption("Bebyggelse och boende")
-        show_holiday_home_areas = st.checkbox(
-            "Fritidshusområden 2020 (SCB)",
-            value=True,
-            key="holiday_home_areas_scb",
-            persist_state="session",
-            help="Statistiska områden med minst 50 fritidshus. Områdesindelning, inte enskilda hus.",
-        )
-        show_building_use = st.checkbox(
-            "Indikativa byggnadstyper (OSM)",
-            value=False,
-            key="building_use_osm",
-            persist_state="session",
-            help="OSM-klassning av byggnader. Visar indikationer, inte permanent- eller säsongsboende.",
-        )
-
-    with st.expander("Om arbetsmaterialet", icon=":material/info:"):
-        st.badge("Version 0.1", color="green", icon=":material/construction:")
-        st.caption(
-            "Projektplatser, koordinater och analyslager är diskussionsunderlag. "
-            "Verifiera geometrier, aktualitet och rättigheter före en ansökan."
-        )
+sidebar = render_shared_sidebar()
+selected_id = sidebar["selected_id"]
+study_radius_km = sidebar["study_radius_km"]
+show_study_area = sidebar["show_study_area"]
+selected_kinds = sidebar["selected_kinds"]
+show_connections = sidebar["show_connections"]
+show_package_service = sidebar["show_package_service"]
+show_third_places = sidebar["show_third_places"]
+selected_layer_labels = sidebar["selected_layer_labels"]
+show_holiday_home_areas = sidebar["show_holiday_home_areas"]
+show_building_use = sidebar["show_building_use"]
 
 focused_place = place_by_id(selected_id)
 center_lat = float(focused_place["lat"])

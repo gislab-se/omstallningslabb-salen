@@ -18,6 +18,7 @@ from salen_app.holiday_home_areas import (
 )
 from salen_app.map_view import KIND_COLORS
 from salen_app.project_card import build_project_card
+from salen_app.shared_sidebar import render_shared_sidebar
 from salen_app.spatial_context import (
     BOREAL_LAYER_LABEL,
     LAYER_CONFIG,
@@ -44,7 +45,6 @@ st.markdown(
     "laddas ned och bearbetas vidare – inte en automatiskt färdig ansökan."
 )
 
-place_names = [place["name"] for place in PLACES]
 challenge_names = [challenge["title"] for challenge in SYSTEM_CHALLENGES]
 target_groups = [
     "Fastboende",
@@ -78,32 +78,23 @@ data_need_options = [
 status_options = ["Idé", "Behöver verifieras", "Prioriterad", "Planerad", "Pågår"]
 
 prefill = st.session_state.get("workshop_prefill", {})
-selected_place_id = prefill.get("place_id", st.session_state.selected_place_id)
-selected_place_name = next(
-    place["name"] for place in PLACES if place["id"] == selected_place_id
-)
+sidebar = render_shared_sidebar()
+selected_place_id = sidebar["selected_id"]
+selected_place = next(item for item in PLACES if item["id"] == selected_place_id)
+place = selected_place["name"]
 st.subheader("Geografiskt case")
-place = st.selectbox(
-    "Geografiskt case",
-    place_names,
-    index=place_names.index(selected_place_name),
-    key="workshop_place",
-    help="Kartan centreras automatiskt på valt case.",
-)
-selected_place = next(item for item in PLACES if item["name"] == place)
-st.session_state.selected_place_id = selected_place["id"]
+st.markdown(f"**{selected_place['name']}** · styrs av den gemensamma vänsterpanelen")
 
 map_context = st.session_state.workshop_map_context
-all_kinds = sorted({item["kind"] for item in PLACES})
-selected_kinds = [kind for kind in map_context.get("selected_kinds", all_kinds) if kind in all_kinds]
-study_radius_km = int(map_context.get("study_radius_km", 8))
-show_study_area = bool(map_context.get("show_study_area", True))
-show_connections = bool(map_context.get("show_connections", True))
-show_package_service = bool(map_context.get("show_package_service", True))
-show_third_places = bool(map_context.get("show_third_places", True))
-show_holiday_home_areas = bool(map_context.get("show_holiday_home_areas", True))
-show_building_use = bool(map_context.get("show_building_use", False))
-selected_layer_labels = list(map_context.get("selected_layer_labels", []))
+selected_kinds = sidebar["selected_kinds"]
+study_radius_km = int(sidebar["study_radius_km"])
+show_study_area = sidebar["show_study_area"]
+show_connections = sidebar["show_connections"]
+show_package_service = sidebar["show_package_service"]
+show_third_places = sidebar["show_third_places"]
+show_holiday_home_areas = sidebar["show_holiday_home_areas"]
+show_building_use = sidebar["show_building_use"]
+selected_layer_labels = sidebar["selected_layer_labels"]
 selected_layer_ids = tuple(
     LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID
 )
@@ -121,7 +112,7 @@ if map_context.get("source"):
         + int(show_study_area)
     )
     st.success(
-        f"Kartläget från **{map_context['source']}** är aktivt: {study_radius_km} km arbetsområde "
+        f"Kartläget är synkat från **{map_context['source']}**: {study_radius_km} km arbetsområde "
         f"och {active_layer_count} valda lager/objekttyper.",
         icon=":material/sync:",
     )
