@@ -1,0 +1,388 @@
+from __future__ import annotations
+
+from html import escape
+
+import streamlit as st
+
+from salen_app.catalog import (
+    PACKAGE_DELIVERY_PROFILE,
+    PACKAGE_SERVICE_POINTS,
+    PLACE_SOURCE_STATUS,
+    PLACES,
+    SYSTEM_CHALLENGES,
+    place_by_id,
+)
+from salen_app.map_view import build_deck, selected_place_id
+from salen_app.spatial_context import (
+    BACKGROUND_LAYER_LABELS,
+    BOREAL_LAYER_LABEL,
+    BOREAL_LEGEND_ITEMS,
+    LAYER_CONFIG,
+    LAYER_LABEL_TO_ID,
+    distance_km,
+    load_boreal_overlay,
+    load_context_layers,
+)
+
+
+st.caption("Sälenfjällen · geografisk projektverkstad")
+st.title(":material/map: Platser och samband")
+with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+    st.badge("BETA", color="red")
+    st.caption("Utvecklingsversion · arbetsmaterial inför projektformulering")
+
+with st.container(border=True, horizontal=True, vertical_alignment="center", gap="small"):
+    st.markdown(":material/check_circle: **Arbetsytan är klar**")
+    st.caption("Välj arbetsområde och lager i verktygspanelen. Kartan och resultatet uppdateras direkt.")
+
+place_names = {place["id"]: place["name"] for place in PLACES}
+kind_options = sorted({place["kind"] for place in PLACES})
+
+with st.sidebar:
+    st.caption("SÄLENFJÄLLEN · PROJEKTVERKSTAD")
+    st.subheader(":material/tune: Kartverktyg")
+    selected_id = st.selectbox(
+        "Fokuserad plats",
+        options=list(place_names),
+        format_func=place_names.get,
+        key="selected_place_id",
+        persist_state="session",
+    )
+
+    with st.expander("Arbetsområde", expanded=True, icon=":material/radar:"):
+        study_radius_km = st.slider(
+            "Radie",
+            min_value=1,
+            max_value=100,
+            value=15,
+            step=1,
+            format="%d km",
+            key="study_radius_km",
+            persist_state="session",
+        )
+        show_study_area = st.checkbox(
+            "Visa områdets gräns",
+            value=True,
+            key="show_study_area",
+            persist_state="session",
+        )
+    with st.expander("Projektlager", expanded=True, icon=":material/location_on:"):
+        st.caption("Projektplatser")
+        selected_kinds = [
+            kind
+            for index, kind in enumerate(kind_options)
+            if st.checkbox(
+                kind,
+                value=True,
+                key=f"place_kind_{index}",
+                persist_state="session",
+            )
+        ]
+        st.caption("Övriga projektlager")
+        show_connections = st.checkbox(
+            "Geografiska kopplingar",
+            value=True,
+            key="places_connections",
+            persist_state="session",
+        )
+        show_package_service = st.checkbox(
+            "Paketservice 2026",
+            value=True,
+            key="package_service",
+            persist_state="session",
+        )
+
+    with st.expander("GIS-lager", expanded=True, icon=":material/layers:"):
+        st.caption("Natur, kultur och landskap")
+        default_context_layers = {
+            "Landskapstyp",
+            "Landskapskaraktär",
+            "Riksintresse kulturmiljövård",
+            "Riksintresse rörligt friluftsliv",
+            BOREAL_LAYER_LABEL,
+        }
+        selected_layer_labels = [
+            label
+            for index, label in enumerate(BACKGROUND_LAYER_LABELS)
+            if st.checkbox(
+                label,
+                value=label in default_context_layers,
+                key=f"context_layer_{index}",
+                persist_state="session",
+            )
+        ]
+
+    with st.expander("Om arbetsmaterialet", icon=":material/info:"):
+        st.badge("Version 0.1", color="green", icon=":material/construction:")
+        st.caption(
+            "Projektplatser, koordinater och analyslager är diskussionsunderlag. "
+            "Verifiera geometrier, aktualitet och rättigheter före en ansökan."
+        )
+
+focused_place = place_by_id(selected_id)
+center_lat = float(focused_place["lat"])
+center_lon = float(focused_place["lon"])
+
+filtered_places = [
+    place
+    for place in PLACES
+    if place["kind"] in selected_kinds
+    and distance_km(place["lat"], place["lon"], center_lat, center_lon) <= study_radius_km
+]
+if focused_place not in filtered_places:
+    filtered_places.append(focused_place)
+visible_ids = {place["id"] for place in filtered_places}
+
+visible_package_service = (
+    [
+        point
+        for point in PACKAGE_SERVICE_POINTS
+        if distance_km(point["lat"], point["lon"], center_lat, center_lon) <= study_radius_km
+    ]
+    if show_package_service
+    else []
+)
+
+selected_layer_ids = tuple(
+    LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID
+)
+show_boreal_density = BOREAL_LAYER_LABEL in selected_layer_labels
+context = load_context_layers(study_radius_km, selected_layer_ids, center_lat, center_lon)
+boreal_overlay = (
+    load_boreal_overlay(study_radius_km, center_lat, center_lon)
+    if show_boreal_density
+    else {"available": False}
+)
+
+legend_items: list[str] = []
+if show_study_area:
+    legend_items.append(
+        "<span style='display:inline-flex;align-items:center;gap:6px'>"
+        "<i style='width:22px;height:10px;border:2px solid rgb(31,107,92);border-radius:2px'></i>"
+        "Arbetsområde</span>"
+    )
+for label in selected_layer_labels:
+    if label not in LAYER_LABEL_TO_ID:
+        continue
+    config = LAYER_CONFIG[LAYER_LABEL_TO_ID[label]]
+    red, green, blue, alpha = config["fill_color"]
+    line_red, line_green, line_blue, _ = config["line_color"]
+    legend_items.append(
+        "<span style='display:inline-flex;align-items:center;gap:6px'>"
+        f"<i style='width:18px;height:12px;background:rgba({red},{green},{blue},{alpha / 255:.2f});"
+        f"border:2px solid rgb({line_red},{line_green},{line_blue});border-radius:2px'></i>"
+        f"{escape(label)}</span>"
+    )
+if show_boreal_density:
+    legend_items.append(
+        "<span style='display:inline-flex;align-items:center;gap:6px'>"
+        "<i style='width:45px;height:11px;background:linear-gradient(90deg,#1b5e20,#8bc34a,#fdd835,#fb8c00,#e53935,#7f0000);border-radius:2px'></i>"
+        "Skoglig värdekärna</span>"
+    )
+legend_items.append(
+    "<span style='display:inline-flex;align-items:center;gap:6px'>"
+    "<i style='width:12px;height:12px;background:#3f659c;border:2px solid white;border-radius:50%'></i>"
+    "Projektplats</span>"
+)
+if show_package_service:
+    legend_items.append(
+        "<span style='display:inline-flex;align-items:center;gap:6px'>"
+        "<i style='width:11px;height:11px;background:#da9126;border:1px solid #5e3d0e;border-radius:50%'></i>"
+        "Paketservice</span>"
+    )
+
+map_column, detail_column = st.columns([1.35, 0.85], gap="medium")
+
+with map_column:
+    st.html(
+        """
+        <style>
+        .st-key-basemap_choice {
+            position: relative;
+            z-index: 30;
+            width: fit-content;
+            margin: 12px 0 -50px 14px;
+            padding: 3px;
+            border: 1px solid rgba(92, 105, 112, 0.35);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 2px 8px rgba(30, 42, 48, 0.14);
+        }
+        .map-legend-slot {
+            position: relative;
+            z-index: 20;
+            height: 0;
+        }
+        .map-legend {
+            position: absolute;
+            left: 14px;
+            bottom: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-width: 230px;
+            padding: 11px 13px;
+            border: 1px solid rgba(92, 105, 112, 0.35);
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.94);
+            box-shadow: 0 2px 8px rgba(30, 42, 48, 0.14);
+            color: #26343A;
+            font-size: 12px;
+            line-height: 1.25;
+            pointer-events: none;
+        }
+        .map-legend-title {
+            margin-bottom: 2px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+        </style>
+        """
+    )
+    basemap_choice = st.segmented_control(
+        "Bakgrundskarta",
+        ["Karta", "Satellit"],
+        default="Karta",
+        key="basemap_choice",
+        label_visibility="collapsed",
+        bind="query-params",
+        persist_state="session",
+    )
+    satellite_basemap = basemap_choice == "Satellit"
+    with st.container(key="map_workspace"):
+        map_event = st.pydeck_chart(
+            build_deck(
+                filtered_places,
+                selected_id,
+                package_service_points=visible_package_service,
+                show_connections=show_connections,
+                study_radius_km=study_radius_km,
+                show_study_area=show_study_area,
+                context_layers=context.get("layers", {}),
+                boreal_overlay=boreal_overlay,
+                study_center=focused_place,
+                satellite_basemap=satellite_basemap,
+            ),
+            height=640,
+            on_select="rerun",
+            selection_mode="single-object",
+            key=f"salen_places_map_{basemap_choice.lower()}",
+        )
+        st.html(
+            "<div class='map-legend-slot'><div class='map-legend'>"
+            "<div class='map-legend-title'>Teckenförklaring</div>"
+            + "".join(legend_items)
+            + "</div></div>"
+        )
+    clicked_id = selected_place_id(map_event)
+    if clicked_id and clicked_id in visible_ids and clicked_id != st.session_state.selected_place_id:
+        st.session_state.selected_place_id = clicked_id
+        st.rerun()
+
+with detail_column:
+    with st.container(height=640, border=True, key="place_information", autoscroll=False):
+        status, source = PLACE_SOURCE_STATUS[selected_id]
+        status_color = "orange" if status == "Behöver verifieras" else ("green" if "GISlab" in status else "blue")
+
+        st.caption(":material/location_on: VALD PLATS")
+        st.badge(status, color=status_color)
+        st.caption(source)
+        st.subheader(focused_place["name"])
+        st.caption(f"{focused_place['kind']} · koordinatstatus: {focused_place['coordinate_status']}")
+        st.write(focused_place["summary"])
+        st.markdown(
+            f"**Arbetsområde:** {study_radius_km} km  ·  "
+            f"**Projektplatser:** {len(filtered_places)}  ·  "
+            f"**Paketnoder:** {len(visible_package_service)}"
+        )
+
+        with st.expander("Projektmöjlighet", expanded=True, icon=":material/lightbulb:"):
+            st.write(focused_place["opportunity"])
+            if st.button(
+                "Använd platsen i Projektverkstaden",
+                icon=":material/edit_note:",
+                type="primary",
+                width="stretch",
+            ):
+                challenge_id = focused_place["challenges"][0]
+                challenge_title = next(
+                    challenge["title"]
+                    for challenge in SYSTEM_CHALLENGES
+                    if challenge["id"] == challenge_id
+                )
+                data_needs = ["Service och mötesplatser", "Hållplatser, linjer och tidtabeller"]
+                if visible_package_service:
+                    data_needs.extend(["Paketservicenoder", "Paketvolymer per nod och period"])
+                st.session_state.workshop_prefill = {
+                    "place_id": selected_id,
+                    "target_group": focused_place["groups"][0],
+                    "challenge": challenge_title,
+                    "owner": focused_place["actors"][0],
+                    "indicators": ["Närhet till vardagsservice", "Tillgänglighet utan egen bil"],
+                    "data_needs": data_needs,
+                }
+                st.switch_page("app_pages/workshop.py")
+
+        with st.expander("Aktörer och målgrupper", icon=":material/groups:"):
+            st.markdown("**Aktörer och rådighet**")
+            st.write(" · ".join(focused_place["actors"]))
+            st.markdown("**Berörda grupper**")
+            st.write(" · ".join(focused_place["groups"]))
+
+        with st.expander(
+            f"Paketservice · {len(visible_package_service)} noder",
+            icon=":material/local_shipping:",
+        ):
+            if not show_package_service:
+                st.caption("Aktivera Paketservice 2026 i vänsterpanelen.")
+            elif not visible_package_service:
+                st.caption("Inga paketservicenoder ligger inom det valda arbetsområdet.")
+            else:
+                for point in visible_package_service:
+                    st.markdown(f"**{point['name']}**")
+                    st.caption(f"{point['locality']} · {point['node_type']} · {point['services']}")
+            st.caption(PACKAGE_DELIVERY_PROFILE["limitation"])
+
+        with st.expander("Natur, kultur och landskap", icon=":material/landscape:"):
+            if not context["available"]:
+                st.warning("Bakgrundslagren kunde inte läsas.", icon=":material/database_off:")
+            elif not selected_layer_ids and not show_boreal_density:
+                st.caption("Välj GIS-lager i vänsterpanelen.")
+            else:
+                for layer_id in selected_layer_ids:
+                    layer = context["layers"].get(layer_id, {})
+                    features = layer.get("features", [])
+                    st.markdown(f"**{layer.get('label', layer_id)} · {len(features)} träffar**")
+                    if not features:
+                        st.caption("Inga objekt inom arbetsområdet.")
+                        continue
+                    for feature in features[:8]:
+                        heading = feature["name"]
+                        if feature["link"].startswith("http"):
+                            heading = f"[{heading}]({feature['link']})"
+                        category = f" — {feature['category']}" if feature["category"] else ""
+                        st.markdown(f"- {heading}{category}")
+                    if len(features) > 8:
+                        st.caption(f"Ytterligare {len(features) - 8} objekt visas i kartan.")
+                if show_boreal_density:
+                    st.markdown("**Skoglig värdekärna**")
+                    if boreal_overlay.get("available"):
+                        st.caption("Täthetsraster 1–94, maskerat till arbetsområdet.")
+                        for value_range, _ in BOREAL_LEGEND_ITEMS:
+                            st.markdown(f"- Täthetsklass {value_range}")
+                        st.markdown(f"[Läs metodrapporten]({boreal_overlay['report_url']})")
+                    else:
+                        st.caption("Rasterunderlaget kunde inte läsas.")
+
+        with st.expander("Datakvalitet och källor", icon=":material/source:"):
+            st.markdown(
+                "- Projektplatser: labb- och platsbeskrivningen samt mötesanteckningar.\n"
+                "- Paketservice: Servicepunkter 2026 Dalarna; klustrade noder, inte volym per plats.\n"
+                "- Natur, kultur och landskap: bearbetade offentliga lager i energiplaneringsunderlaget.\n"
+                "- Satellitbild: Esri World Imagery när lagret är aktiverat."
+            )
+            st.caption(
+                "Planområden och exakta koordinater ska verifieras. Fakta och lager behöver "
+                "aktualitetskontrolleras före en projektansökan."
+            )

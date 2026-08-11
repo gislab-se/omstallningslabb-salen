@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import base64
+import json
+from pathlib import Path
+import sys
+
+from streamlit.testing.v1 import AppTest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from salen_app.catalog import PACKAGE_DELIVERY_PROFILE, PACKAGE_SERVICE_POINTS, PLACES
+from salen_app.map_view import SATELLITE_MAP_STYLE_URL, SATELLITE_TILE_URL, build_deck
+from salen_app.network_view import network_for_place
+from salen_app.project_card import build_project_card
+from salen_app.spatial_context import (
+    DEFAULT_BOREAL_META,
+    DEFAULT_GPKG,
+    LAYER_CONFIG,
+    distance_km,
+    geodesic_circle,
+    load_boreal_overlay,
+    load_context_layers,
+)
+
+
+def validate_core() -> None:
+    assert len(PLACES) >= 10
+    ids = [place["id"] for place in PLACES]
+    assert len(ids) == len(set(ids))
+    assert {"vastra_trollbacken", "salfjallstorget", "salen_by"}.issubset(ids)
+
+    deck = build_deck(PLACES, "vastra_trollbacken")
+    assert len(deck.layers) >= 2
+
+    package_deck = build_deck(
+        PLACES,
+        "salen_by",
+        package_service_points=PACKAGE_SERVICE_POINTS,
+    )
+    assert len(PACKAGE_SERVICE_POINTS) == 12
+    assert PACKAGE_DELIVERY_PROFILE["service_clusters"] == "12"
+    assert "package-service" in {layer.id for layer in package_deck.layers}
+
+    circle = geodesic_circle(15)
+    assert len(circle) == 97
+    assert circle[0] == circle[-1]
+
+    focus = next(place for place in PLACES if place["id"] == "vastra_trollbacken")
+    focused_circle = geodesic_circle(15, focus["lat"], focus["lon"])
+    assert focused_circle != circle
+    assert distance_km(focus["lat"], focus["lon"], focus["lat"], focus["lon"]) == 0
+    assert len(geodesic_circle(100, focus["lat"], focus["lon"])) == 97
+
+    study_deck = build_deck(PLACES, "tandadalen", study_radius_km=15, context_layers={})
+    assert len(study_deck.layers) >= 3
+
+    satellite_deck = build_deck(
+        PLACES,
+        "vastra_trollbacken",
+        study_radius_km=15,
+        study_center=focus,
+        satellite_basemap=True,
+    )
+    satellite_json = json.loads(satellite_deck.to_json())
+    assert satellite_json["initialViewState"]["latitude"] == focus["lat"]
+    assert satellite_json["initialViewState"]["longitude"] == focus["lon"]
+    assert satellite_json["mapStyle"] == SATELLITE_MAP_STYLE_URL
+    assert satellite_json["mapStyle"].startswith("data:application/json;base64,")
+    encoded_style = satellite_json["mapStyle"].split(",", maxsplit=1)[1]
+    decoded_style = json.loads(base64.b64decode(encoded_style))
+    assert decoded_style["sources"]["esri-world-imagery"]["tiles"] == [SATELLITE_TILE_URL]
+    assert "satellite-basemap" not in {layer["id"] for layer in satellite_json["layers"]}
+
+    if DEFAULT_GPKG.exists():
+        context = load_context_layers(15, tuple(LAYER_CONFIG), focus["lat"], focus["lon"])
+        assert context["available"]
+        assert context["layers"]["landskapstyp"]["features"]
+        max_radius_context = load_context_layers(100, tuple(LAYER_CONFIG), focus["lat"], focus["lon"])
+        assert max_radius_context["available"]
+
+    if DEFAULT_BOREAL_META.exists():
+        overlay = load_boreal_overlay(15, focus["lat"], focus["lon"])
+        assert overlay["available"]
+        assert overlay["image"].startswith("data:image/png;base64,")
+        assert len(overlay["bounds"]) == 4
+        overlay_deck = build_deck(
+            PLACES,
+            "tandadalen",
+            study_radius_km=15,
+            show_study_area=True,
+            boreal_overlay=overlay,
+        )
+        layer_ids = {layer.id for layer in overlay_deck.layers}
+        assert {"boreal-density", "boreal-density-hover", "study-area"}.issubset(layer_ids)
+        serialized_deck = overlay_deck.to_json()
+        assert '"image": "data:image/png;base64,' in serialized_deck
+        assert '"image": "@@=data:image/png;base64,' not in serialized_deck
+
+    nodes, edges = network_for_place(
+        "hundfjallet",
+        ["Mobilitet", "Aktörer", "Målgrupper", "Systemutmaningar"],
+    )
+    assert len(nodes) > 5
+    assert len(edges) > 4
+
+    card = build_project_card({"title": "Validering", "place": "Sälenfjällen"})
+    assert "# Projektkort: Validering" in card
+    assert "GISlab" in card
+
+
+def validate_streamlit_pages() -> None:
+    root_app = AppTest.from_file(ROOT / "streamlit_app.py")
+    root_app.run(timeout=30)
+    assert not root_app.exception, [item.value for item in root_app.exception]
+
+    for page in sorted((ROOT / "app_pages").glob("*.py")):
+        app = AppTest.from_file(page)
+        app.session_state["selected_place_id"] = "vastra_trollbacken"
+        app.session_state["project_card_markdown"] = ""
+        app.run(timeout=30)
+        assert not app.exception, (page.name, [item.value for item in app.exception])
+
+
+validate_core()
+validate_streamlit_pages()
+print("Projektverkstad Sälenfjällen: validering godkänd")

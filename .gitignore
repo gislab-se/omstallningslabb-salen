@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.streamlit/secrets.toml
+.runtime/
+
+# Source material used during development; not required by the deployed app.
+docs/
+mailvaxlingar/
+projektbeskrivning/
