@@ -1,0 +1,49 @@
+{
+  "name": "Tathetsanalys boreal region",
+  "image": "tathetsanalys_3000m_procent_light.png",
+  "sample_image": "tathetsanalys_3000m_procent_values.png",
+  "bounds_4326": [
+    [
+      59.82651210619412,
+      12.086423521613836
+    ],
+    [
+      62.29375980005368,
+      16.822970393713558
+    ]
+  ],
+  "opacity": 1.0,
+  "opacity_mode": "custom_anchors_with_1_30_floor_0p08_scale_0p75",
+  "zindex": 5,
+  "color_ramp": "forest_heat",
+  "ramp_min": 1.0,
+  "ramp_max": 94.0,
+  "raster_min": 1,
+  "raster_max": 94,
+  "source_crs": "EPSG:3006",
+  "sample_crs": "EPSG:3006",
+  "leaflet_image_crs": "EPSG:3857",
+  "source_tif": "data/cloud/tathetsanalys_3000m_procent_lan_clip.tif",
+  "source_tfw": "data/cloud/tathetsanalys_3000m_procent_lan_clip.tfw",
+  "clip_admin_gpkg": "data/cloud/admin_boundaries.gpkg",
+  "clip_admin_layer": "lan",
+  "crop_to_mask_bbox": false,
+  "source_window_px": [
+    0.0,
+    0.0,
+    1756.0,
+    1941.0
+  ],
+  "original_size_px": [
+    1756,
+    1941
+  ],
+  "output_size_px": [
+    1628,
+    1800
+  ],
+  "sample_size_px": [
+    1628,
+    1800
+  ]
+}

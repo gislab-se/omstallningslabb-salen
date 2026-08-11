@@ -49,14 +49,13 @@ tillägg. Det ska inte blockera mötesversionen.
   minnesanteckningarna och Formas sammanställning av finansierade projekt.
 - Punktkoordinater är översiktliga och markerade som sådana i appen.
 - Planområden ska ersättas med kommunens verifierade geometrier.
-- Sidan **Platser och samband** läser publika natur-, kultur-, frilufts- och
-  landskapslager från
-  `C:\gislab\data\energiplanering_dalarna\data\cloud\lst_layers.gpkg` och
-  klipper dem dynamiskt mot arbetsområdet. Sökvägen kan ersättas med
+- Sidan **Platser och samband** läser paketerade publika natur-, kultur-,
+  frilufts- och landskapslager från `data/map_context/lst_layers.gpkg` och
+  klipper dem dynamiskt mot arbetsområdet. En annan sökväg kan anges med
   miljövariabeln `SALEN_CONTEXT_GPKG`.
-- Täthetsrastret för skogliga värdekärnor läses från metadatafilen
-  `tathetsanalys_3000m_procent.overlay.json` och kan ersättas med
-  miljövariabeln `SALEN_BOREAL_META`.
+- Täthetsrastret för skogliga värdekärnor och dess metadata ligger i
+  `data/map_context`. Metadatafilen kan ersättas med miljövariabeln
+  `SALEN_BOREAL_META`.
 - Inga Novusrespondenter eller andra potentiellt känsliga persondata används.
 
 ## Validering

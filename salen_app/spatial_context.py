@@ -16,16 +16,19 @@ from PIL import Image, ImageChops, ImageDraw
 
 
 TANDADALEN = {"name": "Tandådalen", "lat": 61.177, "lon": 12.999}
+PROJECT_DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "map_context"
+PROJECT_GPKG = PROJECT_DATA_DIR / "lst_layers.gpkg"
+PROJECT_BOREAL_META = PROJECT_DATA_DIR / "tathetsanalys_3000m_procent.overlay.json"
 DEFAULT_GPKG = Path(
     os.environ.get(
         "SALEN_CONTEXT_GPKG",
-        r"C:\gislab\data\energiplanering_dalarna\data\cloud\lst_layers.gpkg",
+        str(PROJECT_GPKG),
     )
 )
 DEFAULT_BOREAL_META = Path(
     os.environ.get(
         "SALEN_BOREAL_META",
-        r"C:\gislab\data\energiplanering_dalarna\data\cloud\tathetsanalys_3000m_procent.overlay.json",
+        str(PROJECT_BOREAL_META),
     )
 )
 BOREAL_LAYER_LABEL = "Skoglig värdekärna"
