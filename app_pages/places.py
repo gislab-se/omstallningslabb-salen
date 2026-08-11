@@ -59,6 +59,7 @@ kind_options = sorted({place["kind"] for place in PLACES})
 with st.sidebar:
     st.caption("SÄLENFJÄLLEN · PROJEKTVERKSTAD")
     st.subheader(":material/tune: Kartverktyg")
+    st.caption("Öppna eller stäng varje verktygsgrupp med pilen.")
     selected_id = st.selectbox(
         "Fokuserad plats",
         options=list(place_names),
@@ -84,7 +85,7 @@ with st.sidebar:
             key="show_study_area",
             persist_state="session",
         )
-    with st.expander("Projektlager", expanded=True, icon=":material/location_on:"):
+    with st.expander("Projektlager", expanded=False, icon=":material/location_on:"):
         st.caption("Projektplatser")
         selected_kinds = [
             kind
@@ -117,7 +118,7 @@ with st.sidebar:
             help="Caféer, samlingslokaler, aktivitet, handel och besöksboende. Behöver verifieras.",
         )
 
-    with st.expander("GIS-lager", expanded=True, icon=":material/layers:"):
+    with st.expander("GIS-lager", expanded=False, icon=":material/layers:"):
         st.caption("Natur, kultur och landskap")
         default_context_layers = {
             "Landskapstyp",

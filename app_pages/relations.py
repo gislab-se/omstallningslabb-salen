@@ -9,6 +9,7 @@ from salen_app.catalog import PACKAGE_SERVICE_POINTS, PLACES, place_by_id
 from salen_app.holiday_home_areas import load_holiday_home_areas
 from salen_app.network_view import mermaid_definition, network_for_place, pyvis_html
 from salen_app.spatial_context import (
+    BACKGROUND_LAYER_LABELS,
     LAYER_CONFIG,
     LAYER_LABEL_TO_ID,
     distance_km,
@@ -71,6 +72,46 @@ relations = st.pills(
     persist_state="session",
 )
 
+active_map_layers: list[str] = []
+if st.session_state.get("places_connections", True):
+    active_map_layers.append("Geografiska kopplingar")
+if st.session_state.get("package_service", True):
+    active_map_layers.append("Paketservice")
+if st.session_state.get("third_places_osm", True):
+    active_map_layers.append("Tredje platser")
+if st.session_state.get("holiday_home_areas_scb", True):
+    active_map_layers.append("Fritidshusområden")
+if st.session_state.get("building_use_osm", False):
+    active_map_layers.append("Byggnadstyper")
+active_map_layers.extend(
+    label
+    for index, label in enumerate(BACKGROUND_LAYER_LABELS)
+    if st.session_state.get(f"context_layer_{index}", False)
+)
+
+with st.expander("Gemensamt urval för karta och Sambandskarta", expanded=True, icon=":material/layers:"):
+    st.caption(
+        "Plats och arbetsområde delas direkt. Här syns både aktiva kartlager och valda "
+        "samband; datalager som är aktiva i båda vyerna används i grafen."
+    )
+    shared_columns = st.columns(2)
+    with shared_columns[0]:
+        st.markdown("**Aktiva kartlager**")
+        if active_map_layers:
+            with st.container(horizontal=True, gap="small"):
+                for label in active_map_layers:
+                    st.badge(label, color="green")
+        else:
+            st.caption("Inga kartlager är valda.")
+    with shared_columns[1]:
+        st.markdown("**Aktiva samband**")
+        if relations:
+            with st.container(horizontal=True, gap="small"):
+                for label in relations:
+                    st.badge(label, color="blue")
+        else:
+            st.caption("Inga samband är valda.")
+
 place = place_by_id(selected_id)
 map_context = st.session_state.get("workshop_map_context", {})
 study_radius_km = int(map_context.get("study_radius_km", st.session_state.get("study_radius_km", 15)))
@@ -121,9 +162,20 @@ if "Service" in relations:
     data_context["package_service"] = {"count": package_count}
 
 if "Natur och landskap" in relations:
-    selected_labels = map_context.get("selected_layer_labels") or [
-        config["label"] for config in LAYER_CONFIG.values()
-    ]
+    has_live_layer_selection = any(
+        f"context_layer_{index}" in st.session_state
+        for index, _ in enumerate(BACKGROUND_LAYER_LABELS)
+    )
+    selected_labels = (
+        [
+            label
+            for index, label in enumerate(BACKGROUND_LAYER_LABELS)
+            if st.session_state.get(f"context_layer_{index}", False)
+        ]
+        if has_live_layer_selection
+        else map_context.get("selected_layer_labels")
+        or [config["label"] for config in LAYER_CONFIG.values()]
+    )
     selected_layer_ids = tuple(
         LAYER_LABEL_TO_ID[label] for label in selected_labels if label in LAYER_LABEL_TO_ID
     )
@@ -165,12 +217,44 @@ else:
     metrics = st.columns(3)
     metrics[0].metric("Noder", len(nodes))
     metrics[1].metric("Samband", len(edges))
-    metrics[2].metric("Arbetsområde", f"{study_radius_km} km")
+    metrics[2].metric("Arbetsområde", f"{study_radius_km} km radie")
+
+    legend_items = [
+        ("Plats", "#1F6B5C"),
+        ("Mobilitet", "#5877A6"),
+        ("Geografi", "#5C7C71"),
+        ("Aktör", "#B47724"),
+        ("Målgrupp", "#8A5C9C"),
+        ("Systemutmaning", "#B93D32"),
+        ("Tredje plats", "#C66426"),
+        ("Byggnad", "#356B91"),
+        ("Boendeområde", "#744699"),
+        ("Service", "#DA9126"),
+        ("Natur och landskap", "#3F7D61"),
+        ("Eget kartobjekt", "#D94F55"),
+    ]
+    legend_html = "".join(
+        f"<span style='white-space:nowrap'><i style='display:inline-block;width:11px;height:11px;"
+        f"border-radius:50%;background:{color};margin-right:5px'></i>{label}</span>"
+        for label, color in legend_items
+    )
+    st.markdown(
+        "<div style='border:1px solid #D9E1DE;border-radius:8px;padding:10px 12px;"
+        "margin:4px 0 10px'><strong>Teckenförklaring</strong><div style='display:flex;"
+        "flex-wrap:wrap;gap:8px 16px;margin-top:7px'>" + legend_html + "</div>"
+        "<div style='margin-top:8px;color:#596970;font-size:0.86rem'>"
+        "Cirkelns storlek = antal objekt inom arbetsområdet (logaritmisk skala). "
+        "Namngivna enskilda objekt motsvarar ett objekt.</div></div>",
+        unsafe_allow_html=True,
+    )
 
     html = pyvis_html(nodes, edges)
     if html:
         st.iframe(html, height=700)
-        st.caption("Dra noder, zooma och hovra över noder eller samband för källa och status.")
+        st.caption(
+            "Dra noder, zooma och hovra över noder eller samband för källa och status. "
+            "Alla redovisade antal avser objekt inom arbetsområdet."
+        )
     else:
         st.mermaid_chart(mermaid_definition(nodes, edges), width="stretch")
         st.caption("Förenklad reservvisning. Installera pyvis för den interaktiva grafen.")

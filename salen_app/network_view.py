@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+import math
 from typing import Any
 
 from salen_app.catalog import CONCEPT_NODES, PLACES, place_by_id
@@ -34,6 +35,11 @@ RELATION_LABELS = {
     "Natur och landskap": "berörs av",
     "Egna kartobjekt": "har ritats som",
 }
+
+
+def node_size_for_count(count: int) -> int:
+    """Scale counts visibly without letting large OSM totals dominate the graph."""
+    return min(40, 16 + round(math.log2(max(1, int(count)) + 1) * 3))
 
 
 def network_for_place(
@@ -144,7 +150,7 @@ def network_for_place(
             f"{item['category']} · {item['count']}",
             "Tredje plats",
             f"{item['count']} OSM-objekt inom arbetsområdet.",
-            size=min(27, 16 + int(item["count"]) // 5),
+            size=node_size_for_count(item["count"]),
             source="OpenStreetMap via Overpass",
             status="Datadriven kandidat – behöver lokal verifiering",
         )
@@ -163,7 +169,7 @@ def network_for_place(
             f"{item['category']} · {item['count']}",
             "Byggnad",
             f"{item['count']} byggnader med denna OSM-klassning.",
-            size=min(29, 16 + int(item["count"]) // 100),
+            size=node_size_for_count(item["count"]),
             source="OpenStreetMap via Overpass",
             status="Indikativ byggnadstyp – behöver verifieras",
         )
@@ -183,7 +189,7 @@ def network_for_place(
             f"Fritidshusområden · {item['count']}",
             "Boendeområde",
             f"{item['count']} områden, sammanlagt {item['area_ha']} hektar i WFS-utsnittet.",
-            size=23,
+            size=node_size_for_count(item["count"]),
             source="SCB Fritidshusområden 2020",
             status="Verifierad myndighetskälla – referensår 2020",
         )
@@ -203,6 +209,7 @@ def network_for_place(
             f"Paketservice · {item['count']}",
             "Service",
             f"{item['count']} paketservicenoder inom arbetsområdet.",
+            size=node_size_for_count(item["count"]),
             source="Servicepunkter 2026 Dalarna",
             status="Datakälla – nod och innehåll behöver verifieras",
         )
@@ -224,6 +231,7 @@ def network_for_place(
                     str(name),
                     "GIS-lager",
                     f"{kind_label} som helt eller delvis överlappar arbetsområdet.",
+                    size=node_size_for_count(1),
                     source=item.get("source", "Publikt GIS-underlag"),
                     status="Datadrivet geografiskt överlapp",
                 )
@@ -243,6 +251,7 @@ def network_for_place(
             f"{item['label']} · {item['count']} {unit}",
             "GIS-lager",
             f"{item['count']} unika geografiska objekt som helt eller delvis överlappar arbetsområdet.",
+            size=node_size_for_count(item["count"]),
             source=item.get("source", "Publikt GIS-underlag"),
             status="Datadrivet geografiskt överlapp",
         )

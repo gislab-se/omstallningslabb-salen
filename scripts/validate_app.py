@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 
 from salen_app.catalog import PACKAGE_DELIVERY_PROFILE, PACKAGE_SERVICE_POINTS, PLACES
 from salen_app.map_view import SATELLITE_MAP_STYLE_URL, SATELLITE_TILE_URL, build_deck
-from salen_app.network_view import network_for_place
+from salen_app.network_view import network_for_place, node_size_for_count
 from salen_app.project_card import build_project_card
 from salen_app.spatial_context import (
     DEFAULT_BOREAL_META,
@@ -200,6 +200,8 @@ def validate_core() -> None:
         "Kartobjekt",
     }
     assert all(edge.get("data_source") and edge.get("status") for edge in enriched_edges)
+    assert node_size_for_count(1) < node_size_for_count(10) < node_size_for_count(1_000)
+    assert node_size_for_count(1_000_000) == 40
 
     landscape_nodes, _ = network_for_place(
         "hundfjallet",
