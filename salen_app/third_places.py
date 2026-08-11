@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 import streamlit as st
+
+from salen_app.spatial_context import distance_km
 
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
@@ -52,14 +55,21 @@ def _display_type(tags: dict[str, str]) -> str:
 def _fetch_third_places(latitude: float, longitude: float, radius_km: int) -> dict[str, Any]:
     """Fetch and cache successful OSM responses. Exceptions must not be cached."""
     query_radius_km = min(max(int(radius_km), 1), MAX_QUERY_RADIUS_KM)
-    radius_m = query_radius_km * 1_000
+    latitude_delta = query_radius_km / 110.574
+    longitude_delta = query_radius_km / (
+        111.320 * max(math.cos(math.radians(latitude)), 0.2)
+    )
+    south = latitude - latitude_delta
+    west = longitude - longitude_delta
+    north = latitude + latitude_delta
+    east = longitude + longitude_delta
     query = f"""
     [out:json][timeout:30];
     (
-      nwr(around:{radius_m},{latitude},{longitude})["amenity"~"^(cafe|restaurant|pub|bar|food_court|library|community_centre|social_centre|arts_centre|marketplace|place_of_worship)$"];
-      nwr(around:{radius_m},{latitude},{longitude})["leisure"~"^(sports_centre|fitness_centre|park|playground|swimming_pool)$"];
-      nwr(around:{radius_m},{latitude},{longitude})["tourism"~"^(hotel|hostel|motel|chalet|guest_house|camp_site|alpine_hut)$"];
-      nwr(around:{radius_m},{latitude},{longitude})["shop"~"^(supermarket|convenience|mall|department_store)$"];
+      nwr({south},{west},{north},{east})["amenity"~"^(cafe|restaurant|pub|bar|food_court|library|community_centre|social_centre|arts_centre|marketplace|place_of_worship)$"];
+      nwr({south},{west},{north},{east})["leisure"~"^(sports_centre|fitness_centre|park|playground|swimming_pool)$"];
+      nwr({south},{west},{north},{east})["tourism"~"^(hotel|hostel|motel|chalet|guest_house|camp_site|alpine_hut)$"];
+      nwr({south},{west},{north},{east})["shop"~"^(supermarket|convenience|mall|department_store)$"];
     );
     out center tags;
     """
@@ -79,6 +89,8 @@ def _fetch_third_places(latitude: float, longitude: float, radius_km: int) -> di
         lat = center.get("lat")
         lon = center.get("lon")
         if lat is None or lon is None:
+            continue
+        if distance_km(float(lat), float(lon), latitude, longitude) > query_radius_km:
             continue
         name = str(tags.get("name") or tags.get("brand") or _display_type(tags)).strip()
         dedupe_key = (name.casefold(), _category(tags), round(float(lat), 5), round(float(lon), 5))

@@ -146,7 +146,7 @@ with st.sidebar:
         )
         show_building_use = st.checkbox(
             "Indikativa byggnadstyper (OSM)",
-            value=True,
+            value=False,
             key="building_use_osm",
             persist_state="session",
             help="OSM-klassning av byggnader. Visar indikationer, inte permanent- eller säsongsboende.",

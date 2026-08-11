@@ -102,7 +102,7 @@ show_connections = bool(map_context.get("show_connections", True))
 show_package_service = bool(map_context.get("show_package_service", True))
 show_third_places = bool(map_context.get("show_third_places", True))
 show_holiday_home_areas = bool(map_context.get("show_holiday_home_areas", True))
-show_building_use = bool(map_context.get("show_building_use", True))
+show_building_use = bool(map_context.get("show_building_use", False))
 selected_layer_labels = list(map_context.get("selected_layer_labels", []))
 selected_layer_ids = tuple(
     LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID

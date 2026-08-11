@@ -161,6 +161,46 @@ def validate_core() -> None:
     assert len(nodes) > 5
     assert len(edges) > 4
 
+    enriched_nodes, enriched_edges = network_for_place(
+        "hundfjallet",
+        [
+            "Tredje platser",
+            "Bebyggelse och boende",
+            "Service",
+            "Natur och landskap",
+            "Egna kartobjekt",
+        ],
+        {
+            "third_places": [{"category": "Mat och fika", "count": 4}],
+            "buildings": [{"category": "Småhus", "count": 20}],
+            "holiday_homes": {"count": 2, "area_ha": 50},
+            "package_service": {"count": 1},
+            "gis_layers": [
+                {"id": "test", "label": "Testlager", "count": 3, "source": "Testkälla"}
+            ],
+            "drawn_objects": [
+                {
+                    "id": "drawn-1",
+                    "label": "Testpolygon",
+                    "description": "Användarritat test",
+                    "status": "Idé",
+                    "geometry_label": "Polygon",
+                }
+            ],
+        },
+    )
+    assert len(enriched_nodes) == 7
+    assert len(enriched_edges) == 6
+    assert {node["kind"] for node in enriched_nodes} >= {
+        "Tredje plats",
+        "Byggnad",
+        "Boendeområde",
+        "Service",
+        "GIS-lager",
+        "Kartobjekt",
+    }
+    assert all(edge.get("data_source") and edge.get("status") for edge in enriched_edges)
+
     card = build_project_card({"title": "Validering", "place": "Sälenfjällen"})
     assert "# Projektkort: Validering" in card
     assert "GISlab" in card

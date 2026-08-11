@@ -13,6 +13,12 @@ NODE_COLORS = {
     "Aktör": "#B47724",
     "Målgrupp": "#8A5C9C",
     "Systemutmaning": "#B93D32",
+    "Tredje plats": "#C66426",
+    "Byggnad": "#356B91",
+    "Boendeområde": "#744699",
+    "Service": "#DA9126",
+    "GIS-lager": "#3F7D61",
+    "Kartobjekt": "#D94F55",
 }
 
 
@@ -22,10 +28,19 @@ RELATION_LABELS = {
     "Aktörer": "rådighet/samverkan",
     "Målgrupper": "berör",
     "Systemutmaningar": "möter",
+    "Tredje platser": "har kandidater",
+    "Bebyggelse och boende": "har struktur",
+    "Service": "har service",
+    "Natur och landskap": "berörs av",
+    "Egna kartobjekt": "har ritats som",
 }
 
 
-def network_for_place(place_id: str, relation_types: Iterable[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def network_for_place(
+    place_id: str,
+    relation_types: Iterable[str],
+    data_context: dict[str, Any] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     place = place_by_id(place_id)
     place_ids = {item["id"] for item in PLACES}
     selected_relations = set(relation_types)
@@ -36,23 +51,50 @@ def network_for_place(place_id: str, relation_types: Iterable[str]) -> tuple[lis
             "kind": "Plats",
             "title": place["summary"],
             "size": 30,
+            "source": "Appens platskatalog",
+            "status": "Arbetshypotes – behöver verifieras",
         }
     }
     edges: list[dict[str, Any]] = []
 
-    def add_node(node_id: str, label: str, kind: str, title: str = "", size: int = 19) -> None:
+    def add_node(
+        node_id: str,
+        label: str,
+        kind: str,
+        title: str = "",
+        size: int = 19,
+        source: str = "Appens platskatalog",
+        status: str = "Arbetshypotes – behöver verifieras",
+    ) -> None:
         nodes.setdefault(
             node_id,
-            {"id": node_id, "label": label, "kind": kind, "title": title, "size": size},
+            {
+                "id": node_id,
+                "label": label,
+                "kind": kind,
+                "title": title,
+                "size": size,
+                "source": source,
+                "status": status,
+            },
         )
 
-    def add_edge(target_id: str, relation: str) -> None:
+    def add_edge(
+        target_id: str,
+        relation: str,
+        explanation: str = "",
+        data_source: str = "Appens platskatalog",
+        status: str = "Arbetshypotes – behöver verifieras",
+    ) -> None:
         edges.append(
             {
                 "source": place_id,
                 "target": target_id,
                 "label": RELATION_LABELS[relation],
                 "relation": relation,
+                "explanation": explanation or RELATION_LABELS[relation],
+                "data_source": data_source,
+                "status": status,
             }
         )
 
@@ -94,6 +136,120 @@ def network_for_place(place_id: str, relation_types: Iterable[str]) -> tuple[lis
             add_node(node_id, challenge_names[challenge], "Systemutmaning")
             add_edge(node_id, "Systemutmaningar")
 
+    context = data_context or {}
+    for item in context.get("third_places", []) if "Tredje platser" in selected_relations else []:
+        node_id = f"third-place:{item['category']}"
+        add_node(
+            node_id,
+            f"{item['category']} · {item['count']}",
+            "Tredje plats",
+            f"{item['count']} OSM-objekt inom arbetsområdet.",
+            size=min(27, 16 + int(item["count"]) // 5),
+            source="OpenStreetMap via Overpass",
+            status="Datadriven kandidat – behöver lokal verifiering",
+        )
+        add_edge(
+            node_id,
+            "Tredje platser",
+            f"{item['count']} möjliga tredje platser i kategorin.",
+            "OpenStreetMap via Overpass",
+            "Datadriven kandidat – behöver lokal verifiering",
+        )
+
+    for item in context.get("buildings", []) if "Bebyggelse och boende" in selected_relations else []:
+        node_id = f"building:{item['category']}"
+        add_node(
+            node_id,
+            f"{item['category']} · {item['count']}",
+            "Byggnad",
+            f"{item['count']} byggnader med denna OSM-klassning.",
+            size=min(29, 16 + int(item["count"]) // 100),
+            source="OpenStreetMap via Overpass",
+            status="Indikativ byggnadstyp – behöver verifieras",
+        )
+        add_edge(
+            node_id,
+            "Bebyggelse och boende",
+            f"{item['count']} byggnadscentroider inom arbetsområdet.",
+            "OpenStreetMap via Overpass",
+            "Indikativ klassning – inte faktisk boendeform",
+        )
+
+    if "Bebyggelse och boende" in selected_relations and context.get("holiday_homes"):
+        item = context["holiday_homes"]
+        node_id = "holiday-home-areas:scb"
+        add_node(
+            node_id,
+            f"Fritidshusområden · {item['count']}",
+            "Boendeområde",
+            f"{item['count']} områden, sammanlagt {item['area_ha']} hektar i WFS-utsnittet.",
+            size=23,
+            source="SCB Fritidshusområden 2020",
+            status="Verifierad myndighetskälla – referensår 2020",
+        )
+        add_edge(
+            node_id,
+            "Bebyggelse och boende",
+            "Statistiska koncentrationer med minst 50 fritidshus.",
+            "SCB Fritidshusområden 2020",
+            "Verifierad myndighetskälla – äldre referensår",
+        )
+
+    if "Service" in selected_relations and context.get("package_service"):
+        item = context["package_service"]
+        node_id = "service:package"
+        add_node(
+            node_id,
+            f"Paketservice · {item['count']}",
+            "Service",
+            f"{item['count']} paketservicenoder inom arbetsområdet.",
+            source="Servicepunkter 2026 Dalarna",
+            status="Datakälla – nod och innehåll behöver verifieras",
+        )
+        add_edge(
+            node_id,
+            "Service",
+            "Möjliga vardagsnoder och målpunkter.",
+            "Servicepunkter 2026 Dalarna",
+            "Datadrivet samband – behöver verifieras",
+        )
+
+    for item in context.get("gis_layers", []) if "Natur och landskap" in selected_relations else []:
+        node_id = f"gis:{item['id']}"
+        add_node(
+            node_id,
+            f"{item['label']} · {item['count']}",
+            "GIS-lager",
+            f"{item['count']} geografiska träffar inom arbetsområdet.",
+            source=item.get("source", "Publikt GIS-underlag"),
+            status="Datadrivet geografiskt överlapp",
+        )
+        add_edge(
+            node_id,
+            "Natur och landskap",
+            "Geometriskt överlapp med valt arbetsområde.",
+            item.get("source", "Publikt GIS-underlag"),
+            "Beräknat överlapp – aktualitet ska kontrolleras",
+        )
+
+    for item in context.get("drawn_objects", []) if "Egna kartobjekt" in selected_relations else []:
+        node_id = f"drawing:{item['id']}"
+        add_node(
+            node_id,
+            item["label"],
+            "Kartobjekt",
+            item.get("description", "Användarritat objekt i Projektverkstad."),
+            source="Projektverkstadens session",
+            status=item.get("status", "Arbetshypotes"),
+        )
+        add_edge(
+            node_id,
+            "Egna kartobjekt",
+            item.get("geometry_label", "Geografiskt objekt"),
+            "Projektverkstadens session",
+            item.get("status", "Arbetshypotes"),
+        )
+
     return list(nodes.values()), edges
 
 
@@ -112,19 +268,29 @@ def pyvis_html(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> str 
         cdn_resources="remote",
     )
     for node in nodes:
+        tooltip = (
+            f"<b>{node['label']}</b><br>{node.get('title') or node['kind']}"
+            f"<br><b>Källa:</b> {node.get('source', 'Ej angiven')}"
+            f"<br><b>Status:</b> {node.get('status', 'Ej angiven')}"
+        )
         network.add_node(
             node["id"],
             label=node["label"],
-            title=node.get("title") or node["kind"],
+            title=tooltip,
             color=NODE_COLORS.get(node["kind"], "#64748B"),
             size=node.get("size", 19),
             shape="dot",
         )
     for edge in edges:
+        edge_tooltip = (
+            f"<b>{edge['relation']}</b><br>{edge.get('explanation', '')}"
+            f"<br><b>Källa:</b> {edge.get('data_source', 'Ej angiven')}"
+            f"<br><b>Status:</b> {edge.get('status', 'Ej angiven')}"
+        )
         network.add_edge(
             edge["source"],
             edge["target"],
-            title=edge["relation"],
+            title=edge_tooltip,
             label=edge["label"],
             color="#8AA399",
         )
@@ -151,4 +317,3 @@ def mermaid_definition(nodes: list[dict[str, Any]], edges: list[dict[str, Any]])
         relation = str(edge["label"]).replace('"', "'")
         lines.append(f'  {safe_ids[edge["source"]]} -- "{relation}" --> {safe_ids[edge["target"]]}')
     return "\n".join(lines)
-
