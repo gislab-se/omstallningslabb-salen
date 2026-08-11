@@ -100,6 +100,7 @@ def build_deck(
     package_service_points: list[dict[str, Any]] | None = None,
     third_places: list[dict[str, Any]] | None = None,
     holiday_home_areas: list[dict[str, Any]] | None = None,
+    building_use: list[dict[str, Any]] | None = None,
     show_connections: bool = True,
     study_radius_km: int | None = None,
     show_study_area: bool = True,
@@ -266,6 +267,32 @@ def build_deck(
                 get_radius=360,
                 radius_min_pixels=5,
                 radius_max_pixels=11,
+                line_width_min_pixels=1,
+                stroked=True,
+                filled=True,
+                pickable=True,
+                auto_highlight=True,
+            )
+        )
+
+    if building_use:
+        building_rows = []
+        for point in building_use:
+            row = dict(point)
+            row["layer_label"] = "Indikativ byggnadstyp (OSM)"
+            row["detail"] = f"{row['building_type']} · {row['source_status']}"
+            building_rows.append(row)
+        layers.append(
+            pdk.Layer(
+                "ScatterplotLayer",
+                id="building-use-osm",
+                data=building_rows,
+                get_position="[lon, lat]",
+                get_fill_color="color",
+                get_line_color=[255, 255, 255, 170],
+                get_radius=85,
+                radius_min_pixels=2,
+                radius_max_pixels=6,
                 line_width_min_pixels=1,
                 stroked=True,
                 filled=True,

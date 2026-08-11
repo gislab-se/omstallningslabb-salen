@@ -81,6 +81,24 @@ def validate_core() -> None:
     )
     assert "holiday-home-areas-scb" in {layer.id for layer in holiday_home_deck.layers}
 
+    building_use_deck = build_deck(
+        PLACES,
+        "salen_by",
+        building_use=[
+            {
+                "id": "osm-way-1",
+                "name": "Testbyggnad",
+                "lat": 61.15,
+                "lon": 13.26,
+                "building_type": "House",
+                "category": "Småhus",
+                "source_status": "OSM – byggnadstyp behöver verifieras",
+                "color": [80, 127, 174, 205],
+            }
+        ],
+    )
+    assert "building-use-osm" in {layer.id for layer in building_use_deck.layers}
+
     circle = geodesic_circle(15)
     assert len(circle) == 97
     assert circle[0] == circle[-1]

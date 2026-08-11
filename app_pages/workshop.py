@@ -9,6 +9,7 @@ from folium.plugins import Draw
 import streamlit as st
 from streamlit_folium import st_folium
 
+from salen_app.building_use import CATEGORY_COLORS as BUILDING_CATEGORY_COLORS, load_building_use
 from salen_app.catalog import PACKAGE_SERVICE_POINTS, PLACES, SYSTEM_CHALLENGES
 from salen_app.holiday_home_areas import (
     FILL_COLOR as HOLIDAY_HOME_FILL_COLOR,
@@ -101,6 +102,7 @@ show_connections = bool(map_context.get("show_connections", True))
 show_package_service = bool(map_context.get("show_package_service", True))
 show_third_places = bool(map_context.get("show_third_places", True))
 show_holiday_home_areas = bool(map_context.get("show_holiday_home_areas", True))
+show_building_use = bool(map_context.get("show_building_use", True))
 selected_layer_labels = list(map_context.get("selected_layer_labels", []))
 selected_layer_ids = tuple(
     LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID
@@ -115,6 +117,7 @@ if map_context.get("source"):
         + int(show_package_service)
         + int(show_third_places)
         + int(show_holiday_home_areas)
+        + int(show_building_use)
         + int(show_study_area)
     )
     st.success(
@@ -311,6 +314,42 @@ if show_holiday_home_areas and holiday_home_polygons:
         ).add_to(holiday_home_group)
     holiday_home_group.add_to(workshop_map)
 
+building_use_result = (
+    load_building_use(
+        float(selected_place["lat"]),
+        float(selected_place["lon"]),
+        study_radius_km,
+    )
+    if show_building_use
+    else {"available": False, "buildings": []}
+)
+visible_buildings = building_use_result.get("buildings", [])
+if show_building_use and visible_buildings:
+    building_group = folium.FeatureGroup(name="Indikativa byggnadstyper (OSM)", show=True)
+    for building in visible_buildings:
+        red, green, blue, alpha = building["color"]
+        folium.CircleMarker(
+            location=[building["lat"], building["lon"]],
+            radius=3,
+            color="#ffffff",
+            weight=1,
+            fill=True,
+            fill_color=f"#{red:02x}{green:02x}{blue:02x}",
+            fill_opacity=alpha / 255,
+            tooltip=f"{building['category']} · {building['building_type']}",
+            popup=folium.Popup(
+                (
+                    f"<strong>{escape(building['name'])}</strong><br>"
+                    f"Kategori: {escape(building['category'])}<br>"
+                    f"OSM-typ: {escape(building['building_type'])}<br>"
+                    "<em>Indikativ klassning – behöver verifieras</em><br>"
+                    f"<a href='{escape(building['osm_url'])}' target='_blank'>Öppna i OSM</a>"
+                ),
+                max_width=320,
+            ),
+        ).add_to(building_group)
+    building_group.add_to(workshop_map)
+
 context_layers = load_context_layers(
     study_radius_km,
     selected_layer_ids,
@@ -459,6 +498,17 @@ if show_holiday_home_areas:
         f"border-color:rgb({line_red},{line_green},{line_blue})'></i>"
         "Fritidshusområden 2020 (SCB)</span>"
     )
+if show_building_use:
+    building_categories = sorted({item["category"] for item in visible_buildings})
+    if building_categories:
+        legend_items.append("<strong>Indikativa byggnadstyper</strong>")
+    for category in building_categories:
+        red, green, blue, alpha = BUILDING_CATEGORY_COLORS[category]
+        legend_items.append(
+            "<span><i class='legend-dot' "
+            f"style='background:rgba({red},{green},{blue},{alpha / 255:.2f})'></i>"
+            f"{escape(category)}</span>"
+        )
 if saved_features:
     legend_items.append("<strong>Egna objekt</strong>")
     for label in sorted(

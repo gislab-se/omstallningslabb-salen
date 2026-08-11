@@ -4,6 +4,11 @@ from html import escape
 
 import streamlit as st
 
+from salen_app.building_use import (
+    CATEGORY_COLORS as BUILDING_CATEGORY_COLORS,
+    clear_building_use_cache,
+    load_building_use,
+)
 from salen_app.catalog import (
     PACKAGE_DELIVERY_PROFILE,
     PACKAGE_SERVICE_POINTS,
@@ -139,6 +144,13 @@ with st.sidebar:
             persist_state="session",
             help="Statistiska områden med minst 50 fritidshus. Områdesindelning, inte enskilda hus.",
         )
+        show_building_use = st.checkbox(
+            "Indikativa byggnadstyper (OSM)",
+            value=True,
+            key="building_use_osm",
+            persist_state="session",
+            help="OSM-klassning av byggnader. Visar indikationer, inte permanent- eller säsongsboende.",
+        )
 
     with st.expander("Om arbetsmaterialet", icon=":material/info:"):
         st.badge("Version 0.1", color="green", icon=":material/construction:")
@@ -184,6 +196,12 @@ holiday_home_result = (
 )
 visible_holiday_home_areas = holiday_home_result.get("areas", [])
 holiday_home_polygons = holiday_home_result.get("polygons", [])
+building_use_result = (
+    load_building_use(center_lat, center_lon, study_radius_km)
+    if show_building_use
+    else {"available": False, "buildings": [], "message": "Lagret är avstängt."}
+)
+visible_buildings = building_use_result.get("buildings", [])
 
 selected_layer_ids = tuple(
     LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID
@@ -230,6 +248,19 @@ if show_holiday_home_areas:
         f"border:2px solid rgb({line_red},{line_green},{line_blue});border-radius:2px'></i>"
         "Fritidshusområden 2020 (SCB)</span>"
     )
+if show_building_use:
+    legend_items.append(
+        "<span style='margin-top:2px;font-size:11px;font-weight:700;color:#596970'>"
+        "Indikativa byggnadstyper</span>"
+    )
+    for category in sorted({item["category"] for item in visible_buildings}):
+        red, green, blue, alpha = BUILDING_CATEGORY_COLORS[category]
+        legend_items.append(
+            "<span style='display:inline-flex;align-items:center;gap:6px'>"
+            f"<i style='width:8px;height:8px;background:rgba({red},{green},{blue},{alpha / 255:.2f});"
+            "border:1px solid white;border-radius:50%;box-shadow:0 0 0 1px rgba(38,52,58,.28)'></i>"
+            f"{escape(category)}</span>"
+        )
 if selected_kinds:
     legend_items.append(
         "<span style='margin-top:2px;font-size:11px;font-weight:700;color:#596970'>Projektplatser</span>"
@@ -332,6 +363,7 @@ with map_column:
                 package_service_points=visible_package_service,
                 third_places=visible_third_places,
                 holiday_home_areas=holiday_home_polygons,
+                building_use=visible_buildings,
                 show_connections=show_connections,
                 study_radius_km=study_radius_km,
                 show_study_area=show_study_area,
@@ -409,6 +441,7 @@ with detail_column:
                     "show_package_service": show_package_service,
                     "show_third_places": show_third_places,
                     "show_holiday_home_areas": show_holiday_home_areas,
+                    "show_building_use": show_building_use,
                     "selected_layer_labels": list(selected_layer_labels),
                     "basemap": basemap_choice,
                 }
@@ -516,6 +549,44 @@ with detail_column:
                     SCB_DATASET_URL,
                     icon=":material/open_in_new:",
                 )
+
+        with st.expander(
+            f"Indikativa byggnadstyper · {len(visible_buildings)} byggnader",
+            icon=":material/home_work:",
+        ):
+            if not show_building_use:
+                st.caption("Aktivera Indikativa byggnadstyper (OSM) i vänsterpanelen.")
+            elif not building_use_result.get("available"):
+                st.warning(
+                    building_use_result.get("message", "OSM-byggnader kunde inte läsas.")
+                )
+                if st.button(
+                    "Försök hämta byggnader igen",
+                    icon=":material/refresh:",
+                    key="retry_building_use",
+                ):
+                    clear_building_use_cache()
+                    st.rerun()
+            elif not visible_buildings:
+                st.caption("Inga klassade OSM-byggnader hittades inom arbetsområdet.")
+            else:
+                building_counts: dict[str, int] = {}
+                for building in visible_buildings:
+                    category = building["category"]
+                    building_counts[category] = building_counts.get(category, 0) + 1
+                for category, count in sorted(building_counts.items()):
+                    st.markdown(f"- **{category}:** {count}")
+                st.caption(
+                    "Punkterna är byggnadscentroider från OSM. Kategorin beskriver registrerad "
+                    "byggnadstyp och visar inte om bostaden används permanent eller säsongsvis."
+                )
+                if building_use_result.get("requested_radius_km", study_radius_km) > building_use_result.get(
+                    "query_radius_km", study_radius_km
+                ):
+                    st.caption(
+                        f"Byggnadslagret är begränsat till {building_use_result['query_radius_km']} km "
+                        "för att hålla kartan snabb."
+                    )
 
         with st.expander("Natur, kultur och landskap", icon=":material/landscape:"):
             if not context["available"]:
