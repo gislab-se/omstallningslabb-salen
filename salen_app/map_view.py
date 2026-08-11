@@ -99,6 +99,7 @@ def build_deck(
     *,
     package_service_points: list[dict[str, Any]] | None = None,
     third_places: list[dict[str, Any]] | None = None,
+    holiday_home_areas: list[dict[str, Any]] | None = None,
     show_connections: bool = True,
     study_radius_km: int | None = None,
     show_study_area: bool = True,
@@ -187,6 +188,23 @@ def build_deck(
                     auto_highlight=True,
                 )
             )
+
+    if holiday_home_areas:
+        layers.append(
+            pdk.Layer(
+                "PolygonLayer",
+                id="holiday-home-areas-scb",
+                data=holiday_home_areas,
+                get_polygon="polygon",
+                get_fill_color="fill_color",
+                get_line_color="line_color",
+                line_width_min_pixels=2,
+                stroked=True,
+                filled=True,
+                pickable=True,
+                auto_highlight=True,
+            )
+        )
 
     if show_connections:
         layers.append(

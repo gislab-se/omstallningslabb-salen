@@ -13,6 +13,13 @@ from salen_app.catalog import (
     place_by_id,
 )
 from salen_app.map_view import KIND_COLORS, build_deck, selected_place_id
+from salen_app.holiday_home_areas import (
+    FILL_COLOR as HOLIDAY_HOME_FILL_COLOR,
+    LINE_COLOR as HOLIDAY_HOME_LINE_COLOR,
+    SCB_DATASET_URL,
+    clear_holiday_home_cache,
+    load_holiday_home_areas,
+)
 from salen_app.spatial_context import (
     BACKGROUND_LAYER_LABELS,
     BOREAL_LAYER_LABEL,
@@ -124,6 +131,14 @@ with st.sidebar:
                 persist_state="session",
             )
         ]
+        st.caption("Bebyggelse och boende")
+        show_holiday_home_areas = st.checkbox(
+            "Fritidshusområden 2020 (SCB)",
+            value=True,
+            key="holiday_home_areas_scb",
+            persist_state="session",
+            help="Statistiska områden med minst 50 fritidshus. Områdesindelning, inte enskilda hus.",
+        )
 
     with st.expander("Om arbetsmaterialet", icon=":material/info:"):
         st.badge("Version 0.1", color="green", icon=":material/construction:")
@@ -162,6 +177,13 @@ third_place_result = (
     else {"available": False, "places": [], "message": "Lagret är avstängt."}
 )
 visible_third_places = third_place_result.get("places", [])
+holiday_home_result = (
+    load_holiday_home_areas(center_lat, center_lon, study_radius_km)
+    if show_holiday_home_areas
+    else {"available": False, "areas": [], "polygons": [], "message": "Lagret är avstängt."}
+)
+visible_holiday_home_areas = holiday_home_result.get("areas", [])
+holiday_home_polygons = holiday_home_result.get("polygons", [])
 
 selected_layer_ids = tuple(
     LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID
@@ -198,6 +220,15 @@ if show_boreal_density:
         "<span style='display:inline-flex;align-items:center;gap:6px'>"
         "<i style='width:45px;height:11px;background:linear-gradient(90deg,#1b5e20,#8bc34a,#fdd835,#fb8c00,#e53935,#7f0000);border-radius:2px'></i>"
         "Skoglig värdekärna</span>"
+    )
+if show_holiday_home_areas:
+    fill_red, fill_green, fill_blue, fill_alpha = HOLIDAY_HOME_FILL_COLOR
+    line_red, line_green, line_blue, _ = HOLIDAY_HOME_LINE_COLOR
+    legend_items.append(
+        "<span style='display:inline-flex;align-items:center;gap:6px'>"
+        f"<i style='width:18px;height:12px;background:rgba({fill_red},{fill_green},{fill_blue},{fill_alpha / 255:.2f});"
+        f"border:2px solid rgb({line_red},{line_green},{line_blue});border-radius:2px'></i>"
+        "Fritidshusområden 2020 (SCB)</span>"
     )
 if selected_kinds:
     legend_items.append(
@@ -300,6 +331,7 @@ with map_column:
                 selected_id,
                 package_service_points=visible_package_service,
                 third_places=visible_third_places,
+                holiday_home_areas=holiday_home_polygons,
                 show_connections=show_connections,
                 study_radius_km=study_radius_km,
                 show_study_area=show_study_area,
@@ -376,6 +408,7 @@ with detail_column:
                     "show_connections": show_connections,
                     "show_package_service": show_package_service,
                     "show_third_places": show_third_places,
+                    "show_holiday_home_areas": show_holiday_home_areas,
                     "selected_layer_labels": list(selected_layer_labels),
                     "basemap": basemap_choice,
                 }
@@ -441,6 +474,46 @@ with detail_column:
                 st.link_button(
                     "Om OpenStreetMap-data",
                     OSM_ATTRIBUTION_URL,
+                    icon=":material/open_in_new:",
+                )
+
+        with st.expander(
+            f"Fritidshusområden 2020 · {len(visible_holiday_home_areas)} områden",
+            icon=":material/holiday_village:",
+        ):
+            if not show_holiday_home_areas:
+                st.caption("Aktivera Fritidshusområden 2020 (SCB) i vänsterpanelen.")
+            elif not holiday_home_result.get("available"):
+                st.warning(
+                    holiday_home_result.get(
+                        "message", "SCB:s fritidshusområden kunde inte läsas."
+                    )
+                )
+                if st.button(
+                    "Försök hämta SCB igen",
+                    icon=":material/refresh:",
+                    key="retry_holiday_home_areas",
+                ):
+                    clear_holiday_home_cache()
+                    st.rerun()
+            elif not visible_holiday_home_areas:
+                st.caption("Inga statistiska fritidshusområden berör kartutsnittet.")
+            else:
+                for area in visible_holiday_home_areas[:12]:
+                    st.markdown(
+                        f"- **{area['name']}** · {area['area_ha']} ha · {area['municipality']}"
+                    )
+                if len(visible_holiday_home_areas) > 12:
+                    st.caption(
+                        f"Ytterligare {len(visible_holiday_home_areas) - 12} områden visas i kartan."
+                    )
+                st.caption(
+                    "SCB 2020. Fritidshus definieras som småhus utan folkbokförd befolkning. "
+                    "Lagret visar koncentrationer med minst 50 fritidshus, inte enskilda byggnader."
+                )
+                st.link_button(
+                    "Läs om SCB:s fritidshusområden",
+                    SCB_DATASET_URL,
                     icon=":material/open_in_new:",
                 )
 

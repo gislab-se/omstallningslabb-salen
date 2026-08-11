@@ -64,6 +64,23 @@ def validate_core() -> None:
     )
     assert "third-places-osm" in {layer.id for layer in third_place_deck.layers}
 
+    holiday_home_deck = build_deck(
+        PLACES,
+        "salen_by",
+        holiday_home_areas=[
+            {
+                "name": "Fritidshusområde test",
+                "polygon": [[13.2, 61.1], [13.3, 61.1], [13.3, 61.2], [13.2, 61.1]],
+                "fill_color": [116, 70, 153, 45],
+                "line_color": [116, 70, 153, 230],
+                "layer_label": "Fritidshusområden 2020 (SCB)",
+                "category": "10 hektar",
+                "detail": "Testområde",
+            }
+        ],
+    )
+    assert "holiday-home-areas-scb" in {layer.id for layer in holiday_home_deck.layers}
+
     circle = geodesic_circle(15)
     assert len(circle) == 97
     assert circle[0] == circle[-1]

@@ -10,6 +10,11 @@ import streamlit as st
 from streamlit_folium import st_folium
 
 from salen_app.catalog import PACKAGE_SERVICE_POINTS, PLACES, SYSTEM_CHALLENGES
+from salen_app.holiday_home_areas import (
+    FILL_COLOR as HOLIDAY_HOME_FILL_COLOR,
+    LINE_COLOR as HOLIDAY_HOME_LINE_COLOR,
+    load_holiday_home_areas,
+)
 from salen_app.map_view import KIND_COLORS
 from salen_app.project_card import build_project_card
 from salen_app.spatial_context import (
@@ -95,6 +100,7 @@ show_study_area = bool(map_context.get("show_study_area", True))
 show_connections = bool(map_context.get("show_connections", True))
 show_package_service = bool(map_context.get("show_package_service", True))
 show_third_places = bool(map_context.get("show_third_places", True))
+show_holiday_home_areas = bool(map_context.get("show_holiday_home_areas", True))
 selected_layer_labels = list(map_context.get("selected_layer_labels", []))
 selected_layer_ids = tuple(
     LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID
@@ -108,6 +114,7 @@ if map_context.get("source"):
         + int(show_connections)
         + int(show_package_service)
         + int(show_third_places)
+        + int(show_holiday_home_areas)
         + int(show_study_area)
     )
     st.success(
@@ -264,6 +271,46 @@ if show_third_places and visible_third_places:
         ).add_to(third_place_group)
     third_place_group.add_to(workshop_map)
 
+holiday_home_result = (
+    load_holiday_home_areas(
+        float(selected_place["lat"]),
+        float(selected_place["lon"]),
+        study_radius_km,
+    )
+    if show_holiday_home_areas
+    else {"available": False, "areas": [], "polygons": []}
+)
+holiday_home_polygons = holiday_home_result.get("polygons", [])
+if show_holiday_home_areas and holiday_home_polygons:
+    holiday_home_group = folium.FeatureGroup(
+        name="Fritidshusområden 2020 (SCB)", show=True
+    )
+    for polygon in holiday_home_polygons:
+        fill_red, fill_green, fill_blue, fill_alpha = polygon["fill_color"]
+        line_red, line_green, line_blue, _ = polygon["line_color"]
+        folium.Polygon(
+            locations=[
+                [latitude, longitude] for longitude, latitude in polygon["polygon"]
+            ],
+            color=f"#{line_red:02x}{line_green:02x}{line_blue:02x}",
+            weight=2,
+            fill=True,
+            fill_color=f"#{fill_red:02x}{fill_green:02x}{fill_blue:02x}",
+            fill_opacity=fill_alpha / 255,
+            tooltip=f"{polygon['name']} · {polygon['area_ha']} ha",
+            popup=folium.Popup(
+                (
+                    f"<strong>{escape(polygon['name'])}</strong><br>"
+                    f"Kommun: {escape(polygon['municipality'])}<br>"
+                    f"Areal: {polygon['area_ha']} hektar<br>"
+                    f"Referensår: {escape(polygon['reference_year'])}<br>"
+                    "<em>Statistisk avgränsning från SCB</em>"
+                ),
+                max_width=320,
+            ),
+        ).add_to(holiday_home_group)
+    holiday_home_group.add_to(workshop_map)
+
 context_layers = load_context_layers(
     study_radius_km,
     selected_layer_ids,
@@ -402,6 +449,15 @@ for layer_id in selected_layer_ids:
 if show_boreal_density:
     legend_items.append(
         "<span><i class='legend-gradient'></i>Skoglig värdekärna</span>"
+    )
+if show_holiday_home_areas:
+    fill_red, fill_green, fill_blue, fill_alpha = HOLIDAY_HOME_FILL_COLOR
+    line_red, line_green, line_blue, _ = HOLIDAY_HOME_LINE_COLOR
+    legend_items.append(
+        "<span><i class='legend-area' "
+        f"style='background:rgba({fill_red},{fill_green},{fill_blue},{fill_alpha / 255:.2f});"
+        f"border-color:rgb({line_red},{line_green},{line_blue})'></i>"
+        "Fritidshusområden 2020 (SCB)</span>"
     )
 if saved_features:
     legend_items.append("<strong>Egna objekt</strong>")
