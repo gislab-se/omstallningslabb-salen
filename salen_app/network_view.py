@@ -215,12 +215,34 @@ def network_for_place(
         )
 
     for item in context.get("gis_layers", []) if "Natur och landskap" in selected_relations else []:
+        if item["id"] in {"landskapstyp", "landskapskaraktar"}:
+            for index, name in enumerate(item.get("names", [])):
+                node_id = f"gis:{item['id']}:{index}"
+                kind_label = "Landskapstyp" if item["id"] == "landskapstyp" else "Landskapskaraktär"
+                add_node(
+                    node_id,
+                    str(name),
+                    "GIS-lager",
+                    f"{kind_label} som helt eller delvis överlappar arbetsområdet.",
+                    source=item.get("source", "Publikt GIS-underlag"),
+                    status="Datadrivet geografiskt överlapp",
+                )
+                add_edge(
+                    node_id,
+                    "Natur och landskap",
+                    f"Överlappande {kind_label.lower()} inom arbetsområdet.",
+                    item.get("source", "Publikt GIS-underlag"),
+                    "Beräknat överlapp – aktualitet ska kontrolleras",
+                )
+            continue
+
         node_id = f"gis:{item['id']}"
+        unit = "område" if int(item["count"]) == 1 else "områden"
         add_node(
             node_id,
-            f"{item['label']} · {item['count']}",
+            f"{item['label']} · {item['count']} {unit}",
             "GIS-lager",
-            f"{item['count']} geografiska träffar inom arbetsområdet.",
+            f"{item['count']} unika geografiska objekt som helt eller delvis överlappar arbetsområdet.",
             source=item.get("source", "Publikt GIS-underlag"),
             status="Datadrivet geografiskt överlapp",
         )

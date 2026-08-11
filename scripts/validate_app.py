@@ -201,6 +201,31 @@ def validate_core() -> None:
     }
     assert all(edge.get("data_source") and edge.get("status") for edge in enriched_edges)
 
+    landscape_nodes, _ = network_for_place(
+        "hundfjallet",
+        ["Natur och landskap"],
+        {
+            "gis_layers": [
+                {
+                    "id": "landskapstyp",
+                    "label": "Landskapstyp",
+                    "count": 2,
+                    "names": ["Fjällandskap", "Älvdalslandskap"],
+                    "source": "Testkälla",
+                },
+                {
+                    "id": "skyddad_natur",
+                    "label": "Skyddad natur",
+                    "count": 13,
+                    "source": "Testkälla",
+                },
+            ]
+        },
+    )
+    landscape_labels = {node["label"] for node in landscape_nodes}
+    assert {"Fjällandskap", "Älvdalslandskap"}.issubset(landscape_labels)
+    assert "Skyddad natur · 13 områden" in landscape_labels
+
     card = build_project_card({"title": "Validering", "place": "Sälenfjällen"})
     assert "# Projektkort: Validering" in card
     assert "GISlab" in card

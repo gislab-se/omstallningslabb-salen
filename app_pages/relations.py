@@ -77,6 +77,10 @@ study_radius_km = int(map_context.get("study_radius_km", st.session_state.get("s
 st.caption(
     f"{place['kind']} · {place['summary']} · datan summeras inom {study_radius_km} km"
 )
+st.caption(
+    "Siffror efter GIS-lagrets namn anger antal unika geografiska objekt som helt eller "
+    "delvis överlappar arbetsområdet. Landskapstyper och landskapskaraktärer visas med namn."
+)
 
 data_context: dict[str, object] = {}
 if "Tredje platser" in relations:
@@ -134,6 +138,7 @@ if "Natur och landskap" in relations:
             "id": layer_id,
             "label": layer.get("label", layer_id),
             "count": len(layer.get("features", [])),
+            "names": [feature["name"] for feature in layer.get("features", [])],
             "source": LAYER_CONFIG[layer_id]["source_caption"],
         }
         for layer_id, layer in context_result.get("layers", {}).items()
