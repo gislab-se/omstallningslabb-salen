@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from html import escape
 import math
 
 import folium
@@ -115,7 +116,8 @@ if map_context.get("source"):
 st.markdown("#### Rita projektets geografi")
 st.caption(
     "Välj punkt, linje eller polygon i kartans verktygsrad. Rita ett objekt och komplettera "
-    "sedan med information under kartan."
+    "sedan med information under kartan. Håll pekaren över ett objekt för en snabbtext eller "
+    "klicka på ett sparat objekt för att läsa all information."
 )
 
 workshop_map = folium.Map(
@@ -287,7 +289,124 @@ if saved_features:
             aliases=["Namn", "Typ", "Status"],
             localize=True,
         ),
+        popup=folium.GeoJsonPopup(
+            fields=[
+                "title",
+                "geometry_label",
+                "description",
+                "actors",
+                "target_group",
+                "status",
+                "notes",
+            ],
+            aliases=[
+                "Namn",
+                "Typ",
+                "Beskrivning",
+                "Berörda aktörer",
+                "Målgrupp",
+                "Status",
+                "Anteckningar",
+            ],
+            localize=True,
+            labels=True,
+            style="font-size: 13px; min-width: 260px;",
+        ),
     ).add_to(workshop_map)
+
+legend_items: list[str] = []
+if show_study_area:
+    legend_items.append(
+        "<span><i class='legend-area' style='border-color:#1F6B5C'></i>Arbetsområde</span>"
+    )
+if show_connections:
+    legend_items.append(
+        "<span><i class='legend-line' style='background:#5C7C71'></i>Geografisk koppling</span>"
+    )
+visible_kinds = sorted({item["kind"] for item in visible_places})
+if visible_kinds:
+    legend_items.append("<strong>Projektplatser</strong>")
+for kind in visible_kinds:
+    red, green, blue, alpha = KIND_COLORS.get(kind, [90, 110, 105, 210])
+    legend_items.append(
+        "<span><i class='legend-dot' "
+        f"style='background:rgba({red},{green},{blue},{alpha / 255:.2f})'></i>"
+        f"{escape(kind)}</span>"
+    )
+if show_package_service:
+    legend_items.append(
+        "<span><i class='legend-dot' style='background:#DA9126'></i>Paketservice</span>"
+    )
+for layer_id in selected_layer_ids:
+    config = LAYER_CONFIG[layer_id]
+    fill_red, fill_green, fill_blue, fill_alpha = config["fill_color"]
+    line_red, line_green, line_blue, _ = config["line_color"]
+    legend_items.append(
+        "<span><i class='legend-area' "
+        f"style='background:rgba({fill_red},{fill_green},{fill_blue},{fill_alpha / 255:.2f});"
+        f"border-color:rgb({line_red},{line_green},{line_blue})'></i>"
+        f"{escape(config['label'])}</span>"
+    )
+if show_boreal_density:
+    legend_items.append(
+        "<span><i class='legend-gradient'></i>Skoglig värdekärna</span>"
+    )
+if saved_features:
+    legend_items.append("<strong>Egna objekt</strong>")
+    for label in sorted(
+        {
+            str(feature.get("properties", {}).get("geometry_label") or "Kartobjekt")
+            for feature in saved_features
+        }
+    ):
+        legend_items.append(
+            "<span><i class='legend-dot own-object'></i>" f"{escape(label)}</span>"
+        )
+
+legend_html = """
+<style>
+.workshop-map-legend {
+  position: fixed;
+  left: 12px;
+  bottom: 28px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 330px;
+  overflow-y: auto;
+  min-width: 175px;
+  padding: 10px 12px;
+  border: 1px solid rgba(92,105,112,.38);
+  border-radius: 7px;
+  background: rgba(255,255,255,.94);
+  box-shadow: 0 2px 8px rgba(30,42,48,.16);
+  color: #26343A;
+  font: 12px/1.25 Arial, sans-serif;
+}
+.workshop-map-legend .legend-title { font-weight: 700; margin-bottom: 2px; }
+.workshop-map-legend strong { color: #596970; font-size: 11px; margin-top: 2px; }
+.workshop-map-legend span { display: flex; align-items: center; gap: 7px; }
+.workshop-map-legend i { display: inline-block; flex: 0 0 auto; }
+.workshop-map-legend .legend-dot {
+  width: 11px; height: 11px; border: 1px solid #26343A; border-radius: 50%;
+}
+.workshop-map-legend .legend-area {
+  width: 17px; height: 10px; border: 2px solid; border-radius: 2px;
+}
+.workshop-map-legend .legend-line { width: 19px; height: 3px; border-radius: 2px; }
+.workshop-map-legend .legend-gradient {
+  width: 36px; height: 10px; border-radius: 2px;
+  background: linear-gradient(90deg,#1b5e20,#8bc34a,#fdd835,#fb8c00,#e53935,#7f0000);
+}
+.workshop-map-legend .own-object { background: #D94F55; border: 2px solid white; box-shadow: 0 0 0 1px #26343A; }
+</style>
+<div class="workshop-map-legend">
+  <div class="legend-title">Teckenförklaring</div>
+  __LEGEND_ITEMS__
+</div>
+""".replace("__LEGEND_ITEMS__", "".join(legend_items))
+workshop_map.get_root().html.add_child(folium.Element(legend_html))
 
 Draw(
     export=False,
