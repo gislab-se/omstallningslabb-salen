@@ -12,7 +12,7 @@ from salen_app.catalog import (
     SYSTEM_CHALLENGES,
     place_by_id,
 )
-from salen_app.map_view import build_deck, selected_place_id
+from salen_app.map_view import KIND_COLORS, build_deck, selected_place_id
 from salen_app.spatial_context import (
     BACKGROUND_LAYER_LABELS,
     BOREAL_LAYER_LABEL,
@@ -179,11 +179,18 @@ if show_boreal_density:
         "<i style='width:45px;height:11px;background:linear-gradient(90deg,#1b5e20,#8bc34a,#fdd835,#fb8c00,#e53935,#7f0000);border-radius:2px'></i>"
         "Skoglig värdekärna</span>"
     )
-legend_items.append(
-    "<span style='display:inline-flex;align-items:center;gap:6px'>"
-    "<i style='width:12px;height:12px;background:#3f659c;border:2px solid white;border-radius:50%'></i>"
-    "Projektplats</span>"
-)
+if selected_kinds:
+    legend_items.append(
+        "<span style='margin-top:2px;font-size:11px;font-weight:700;color:#596970'>Projektplatser</span>"
+    )
+for kind in selected_kinds:
+    red, green, blue, alpha = KIND_COLORS.get(kind, [90, 110, 105, 210])
+    legend_items.append(
+        "<span style='display:inline-flex;align-items:center;gap:6px'>"
+        f"<i style='width:12px;height:12px;background:rgba({red},{green},{blue},{alpha / 255:.2f});"
+        "border:1px solid white;border-radius:50%;box-shadow:0 0 0 1px rgba(38,52,58,.35)'></i>"
+        f"{escape(kind)}</span>"
+    )
 if show_package_service:
     legend_items.append(
         "<span style='display:inline-flex;align-items:center;gap:6px'>"
@@ -322,6 +329,21 @@ with detail_column:
                     "indicators": ["Närhet till vardagsservice", "Tillgänglighet utan egen bil"],
                     "data_needs": data_needs,
                 }
+                st.session_state.workshop_place = focused_place["name"]
+                st.session_state.workshop_map_context = {
+                    "source": "Platser och samband",
+                    "place_id": selected_id,
+                    "study_radius_km": study_radius_km,
+                    "show_study_area": show_study_area,
+                    "selected_kinds": list(selected_kinds),
+                    "show_connections": show_connections,
+                    "show_package_service": show_package_service,
+                    "selected_layer_labels": list(selected_layer_labels),
+                    "basemap": basemap_choice,
+                }
+                st.session_state.workshop_map_nonce = (
+                    st.session_state.get("workshop_map_nonce", 0) + 1
+                )
                 st.switch_page("app_pages/workshop.py")
 
         with st.expander("Aktörer och målgrupper", icon=":material/groups:"):

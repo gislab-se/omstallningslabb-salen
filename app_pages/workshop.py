@@ -1,14 +1,24 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import math
 
 import folium
 from folium.plugins import Draw
 import streamlit as st
 from streamlit_folium import st_folium
 
-from salen_app.catalog import PLACES, SYSTEM_CHALLENGES
+from salen_app.catalog import PACKAGE_SERVICE_POINTS, PLACES, SYSTEM_CHALLENGES
+from salen_app.map_view import KIND_COLORS
 from salen_app.project_card import build_project_card
+from salen_app.spatial_context import (
+    BOREAL_LAYER_LABEL,
+    LAYER_CONFIG,
+    LAYER_LABEL_TO_ID,
+    distance_km,
+    load_boreal_overlay,
+    load_context_layers,
+)
 from salen_app.workshop_geography import (
     feature_collection_json,
     geometry_label,
@@ -19,6 +29,7 @@ from salen_app.workshop_geography import (
 st.session_state.setdefault("workshop_geographic_features", [])
 st.session_state.setdefault("workshop_pending_geometry", None)
 st.session_state.setdefault("workshop_map_nonce", 0)
+st.session_state.setdefault("workshop_map_context", {})
 
 st.markdown(
     "Använd formuläret under mötet. Resultatet blir ett gemensamt projektkort som kan "
@@ -74,6 +85,33 @@ place = st.selectbox(
 selected_place = next(item for item in PLACES if item["name"] == place)
 st.session_state.selected_place_id = selected_place["id"]
 
+map_context = st.session_state.workshop_map_context
+all_kinds = sorted({item["kind"] for item in PLACES})
+selected_kinds = [kind for kind in map_context.get("selected_kinds", all_kinds) if kind in all_kinds]
+study_radius_km = int(map_context.get("study_radius_km", 8))
+show_study_area = bool(map_context.get("show_study_area", True))
+show_connections = bool(map_context.get("show_connections", True))
+show_package_service = bool(map_context.get("show_package_service", True))
+selected_layer_labels = list(map_context.get("selected_layer_labels", []))
+selected_layer_ids = tuple(
+    LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID
+)
+show_boreal_density = BOREAL_LAYER_LABEL in selected_layer_labels
+
+if map_context.get("source"):
+    active_layer_count = (
+        len(selected_kinds)
+        + len(selected_layer_labels)
+        + int(show_connections)
+        + int(show_package_service)
+        + int(show_study_area)
+    )
+    st.success(
+        f"Kartläget från **{map_context['source']}** är aktivt: {study_radius_km} km arbetsområde "
+        f"och {active_layer_count} valda lager/objekttyper.",
+        icon=":material/sync:",
+    )
+
 st.markdown("#### Rita projektets geografi")
 st.caption(
     "Välj punkt, linje eller polygon i kartans verktygsrad. Rita ett objekt och komplettera "
@@ -82,11 +120,14 @@ st.caption(
 
 workshop_map = folium.Map(
     location=[selected_place["lat"], selected_place["lon"]],
-    zoom_start=13,
+    zoom_start=max(7, min(13, round(12 - math.log2(max(study_radius_km, 1) / 5)))),
     tiles=None,
     control_scale=True,
 )
-folium.TileLayer("OpenStreetMap", name="Karta", control=True).add_to(workshop_map)
+satellite_selected = map_context.get("basemap") == "Satellit"
+folium.TileLayer(
+    "OpenStreetMap", name="Karta", control=True, show=not satellite_selected
+).add_to(workshop_map)
 folium.TileLayer(
     tiles=(
         "https://server.arcgisonline.com/ArcGIS/rest/services/"
@@ -95,17 +136,132 @@ folium.TileLayer(
     attr="Esri, Maxar, Earthstar Geographics",
     name="Satellit",
     control=True,
+    show=satellite_selected,
 ).add_to(workshop_map)
-folium.CircleMarker(
-    location=[selected_place["lat"], selected_place["lon"]],
-    radius=8,
-    color="#ffffff",
-    weight=2,
-    fill=True,
-    fill_color="#D94F55",
-    fill_opacity=1,
-    tooltip=f"Geografiskt case: {selected_place['name']}",
-).add_to(workshop_map)
+
+if show_study_area:
+    folium.Circle(
+        location=[selected_place["lat"], selected_place["lon"]],
+        radius=study_radius_km * 1_000,
+        color="#1F6B5C",
+        weight=3,
+        fill=True,
+        fill_color="#1F6B5C",
+        fill_opacity=0.04,
+        tooltip=f"Arbetsområde · {study_radius_km} km",
+        name="Arbetsområde",
+    ).add_to(workshop_map)
+
+visible_places = [
+    item
+    for item in PLACES
+    if item["kind"] in selected_kinds
+    and distance_km(
+        item["lat"], item["lon"], selected_place["lat"], selected_place["lon"]
+    )
+    <= study_radius_km
+]
+if selected_place not in visible_places:
+    visible_places.append(selected_place)
+visible_place_ids = {item["id"] for item in visible_places}
+
+if show_connections:
+    connection_group = folium.FeatureGroup(name="Geografiska kopplingar", show=True)
+    seen_connections: set[tuple[str, str]] = set()
+    places_by_id = {item["id"]: item for item in PLACES}
+    for source in visible_places:
+        for target_id in source.get("connections", []):
+            if target_id not in visible_place_ids:
+                continue
+            connection_key = tuple(sorted((source["id"], target_id)))
+            if connection_key in seen_connections:
+                continue
+            seen_connections.add(connection_key)
+            target = places_by_id[target_id]
+            folium.PolyLine(
+                [[source["lat"], source["lon"]], [target["lat"], target["lon"]]],
+                color="#5C7C71",
+                weight=2,
+                opacity=0.65,
+                tooltip=f"{source['name']} – {target['name']}",
+            ).add_to(connection_group)
+    connection_group.add_to(workshop_map)
+
+place_group = folium.FeatureGroup(name="Projektplatser", show=True)
+for item in visible_places:
+    red, green, blue, alpha = KIND_COLORS.get(item["kind"], [90, 110, 105, 210])
+    color = f"#{red:02x}{green:02x}{blue:02x}"
+    is_selected = item["id"] == selected_place["id"]
+    folium.CircleMarker(
+        location=[item["lat"], item["lon"]],
+        radius=10 if is_selected else 7,
+        color="#ffffff" if is_selected else "#26343A",
+        weight=3 if is_selected else 1,
+        fill=True,
+        fill_color=color,
+        fill_opacity=alpha / 255,
+        tooltip=f"{item['name']} · {item['kind']}",
+    ).add_to(place_group)
+place_group.add_to(workshop_map)
+
+if show_package_service:
+    package_group = folium.FeatureGroup(name="Paketservice 2026", show=True)
+    for point in PACKAGE_SERVICE_POINTS:
+        if distance_km(
+            point["lat"], point["lon"], selected_place["lat"], selected_place["lon"]
+        ) > study_radius_km:
+            continue
+        folium.CircleMarker(
+            location=[point["lat"], point["lon"]],
+            radius=6,
+            color="#5E3D0E",
+            weight=1,
+            fill=True,
+            fill_color="#DA9126",
+            fill_opacity=0.95,
+            tooltip=f"{point['name']} · {point['node_type']}",
+        ).add_to(package_group)
+    package_group.add_to(workshop_map)
+
+context_layers = load_context_layers(
+    study_radius_km,
+    selected_layer_ids,
+    float(selected_place["lat"]),
+    float(selected_place["lon"]),
+)
+for layer_id in selected_layer_ids:
+    layer_data = context_layers.get("layers", {}).get(layer_id, {})
+    config = LAYER_CONFIG[layer_id]
+    layer_group = folium.FeatureGroup(name=config["label"], show=True)
+    for polygon in layer_data.get("polygons", []):
+        fill_red, fill_green, fill_blue, fill_alpha = polygon["fill_color"]
+        line_red, line_green, line_blue, _ = polygon["line_color"]
+        folium.Polygon(
+            locations=[[latitude, longitude] for longitude, latitude in polygon["polygon"]],
+            color=f"#{line_red:02x}{line_green:02x}{line_blue:02x}",
+            weight=2,
+            fill=True,
+            fill_color=f"#{fill_red:02x}{fill_green:02x}{fill_blue:02x}",
+            fill_opacity=fill_alpha / 255,
+            tooltip=f"{polygon['name']} · {polygon['layer_label']}",
+        ).add_to(layer_group)
+    layer_group.add_to(workshop_map)
+
+if show_boreal_density:
+    boreal_overlay = load_boreal_overlay(
+        study_radius_km,
+        float(selected_place["lat"]),
+        float(selected_place["lon"]),
+    )
+    if boreal_overlay.get("available"):
+        west, south, east, north = boreal_overlay["bounds"]
+        folium.raster_layers.ImageOverlay(
+            image=boreal_overlay["image"],
+            bounds=[[south, west], [north, east]],
+            opacity=0.78,
+            name=BOREAL_LAYER_LABEL,
+            show=True,
+        ).add_to(workshop_map)
 
 saved_features = st.session_state.workshop_geographic_features
 if saved_features:

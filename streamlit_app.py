@@ -15,6 +15,7 @@ st.session_state.setdefault("project_card_markdown", "")
 st.session_state.setdefault("workshop_prefill", {})
 st.session_state.setdefault("workshop_geographic_features", [])
 st.session_state.setdefault("workshop_pending_geometry", None)
+st.session_state.setdefault("workshop_map_context", {})
 
 page = st.navigation(
     [
