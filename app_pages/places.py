@@ -23,6 +23,7 @@ from salen_app.spatial_context import (
     load_boreal_overlay,
     load_context_layers,
 )
+from salen_app.third_places import CATEGORY_COLORS, OSM_ATTRIBUTION_URL, load_third_places
 
 
 st.caption("Sälenfjällen · geografisk projektverkstad")
@@ -91,6 +92,13 @@ with st.sidebar:
             key="package_service",
             persist_state="session",
         )
+        show_third_places = st.checkbox(
+            "Möjliga tredje platser (OSM)",
+            value=True,
+            key="third_places_osm",
+            persist_state="session",
+            help="Caféer, samlingslokaler, aktivitet, handel och besöksboende. Behöver verifieras.",
+        )
 
     with st.expander("GIS-lager", expanded=True, icon=":material/layers:"):
         st.caption("Natur, kultur och landskap")
@@ -142,6 +150,13 @@ visible_package_service = (
     if show_package_service
     else []
 )
+
+third_place_result = (
+    load_third_places(center_lat, center_lon, study_radius_km)
+    if show_third_places
+    else {"available": False, "places": [], "message": "Lagret är avstängt."}
+)
+visible_third_places = third_place_result.get("places", [])
 
 selected_layer_ids = tuple(
     LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID
@@ -197,6 +212,22 @@ if show_package_service:
         "<i style='width:11px;height:11px;background:#da9126;border:1px solid #5e3d0e;border-radius:50%'></i>"
         "Paketservice</span>"
     )
+if show_third_places:
+    legend_items.append(
+        "<span style='margin-top:2px;font-size:11px;font-weight:700;color:#596970'>"
+        "Möjliga tredje platser</span>"
+    )
+    visible_third_place_categories = sorted(
+        {point["category"] for point in visible_third_places}
+    )
+    for category in visible_third_place_categories:
+        red, green, blue, alpha = CATEGORY_COLORS[category]
+        legend_items.append(
+            "<span style='display:inline-flex;align-items:center;gap:6px'>"
+            f"<i style='width:10px;height:10px;background:rgba({red},{green},{blue},{alpha / 255:.2f});"
+            "border:1px solid white;border-radius:50%;box-shadow:0 0 0 1px rgba(38,52,58,.35)'></i>"
+            f"{escape(category)}</span>"
+        )
 
 map_column, detail_column = st.columns([1.35, 0.85], gap="medium")
 
@@ -263,6 +294,7 @@ with map_column:
                 filtered_places,
                 selected_id,
                 package_service_points=visible_package_service,
+                third_places=visible_third_places,
                 show_connections=show_connections,
                 study_radius_km=study_radius_km,
                 show_study_area=show_study_area,
@@ -338,6 +370,7 @@ with detail_column:
                     "selected_kinds": list(selected_kinds),
                     "show_connections": show_connections,
                     "show_package_service": show_package_service,
+                    "show_third_places": show_third_places,
                     "selected_layer_labels": list(selected_layer_labels),
                     "basemap": basemap_choice,
                 }
@@ -365,6 +398,39 @@ with detail_column:
                     st.markdown(f"**{point['name']}**")
                     st.caption(f"{point['locality']} · {point['node_type']} · {point['services']}")
             st.caption(PACKAGE_DELIVERY_PROFILE["limitation"])
+
+        with st.expander(
+            f"Möjliga tredje platser · {len(visible_third_places)} objekt",
+            icon=":material/local_cafe:",
+        ):
+            if not show_third_places:
+                st.caption("Aktivera Möjliga tredje platser (OSM) i vänsterpanelen.")
+            elif not third_place_result.get("available"):
+                st.warning(third_place_result.get("message", "OSM-lagret kunde inte läsas."))
+            elif not visible_third_places:
+                st.caption("Inga möjliga tredje platser hittades inom arbetsområdet.")
+            else:
+                category_counts: dict[str, int] = {}
+                for point in visible_third_places:
+                    category_counts[point["category"]] = category_counts.get(point["category"], 0) + 1
+                for category, count in sorted(category_counts.items()):
+                    st.markdown(f"- **{category}:** {count}")
+                st.caption(
+                    "Automatisk OSM-klassning. Objekten är kandidater och behöver verifieras "
+                    "tillsammans med lokalkännedom."
+                )
+                if third_place_result.get("requested_radius_km", study_radius_km) > third_place_result.get(
+                    "query_radius_km", study_radius_km
+                ):
+                    st.caption(
+                        f"OSM-sökningen är begränsad till {third_place_result['query_radius_km']} km "
+                        "för att hålla kartan snabb."
+                    )
+                st.link_button(
+                    "Om OpenStreetMap-data",
+                    OSM_ATTRIBUTION_URL,
+                    icon=":material/open_in_new:",
+                )
 
         with st.expander("Natur, kultur och landskap", icon=":material/landscape:"):
             if not context["available"]:

@@ -98,6 +98,7 @@ def build_deck(
     selected_id: str,
     *,
     package_service_points: list[dict[str, Any]] | None = None,
+    third_places: list[dict[str, Any]] | None = None,
     show_connections: bool = True,
     study_radius_km: int | None = None,
     show_study_area: bool = True,
@@ -221,6 +222,32 @@ def build_deck(
                 get_radius=520,
                 radius_min_pixels=5,
                 radius_max_pixels=12,
+                line_width_min_pixels=1,
+                stroked=True,
+                filled=True,
+                pickable=True,
+                auto_highlight=True,
+            )
+        )
+
+    if third_places:
+        third_place_rows = []
+        for point in third_places:
+            row = dict(point)
+            row["layer_label"] = "Möjlig tredje plats"
+            row["detail"] = f"{row['type_label']} · {row['source_status']}"
+            third_place_rows.append(row)
+        layers.append(
+            pdk.Layer(
+                "ScatterplotLayer",
+                id="third-places-osm",
+                data=third_place_rows,
+                get_position="[lon, lat]",
+                get_fill_color="color",
+                get_line_color=[255, 255, 255, 235],
+                get_radius=360,
+                radius_min_pixels=5,
+                radius_max_pixels=11,
                 line_width_min_pixels=1,
                 stroked=True,
                 filled=True,

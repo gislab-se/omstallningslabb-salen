@@ -20,6 +20,7 @@ from salen_app.spatial_context import (
     load_boreal_overlay,
     load_context_layers,
 )
+from salen_app.third_places import CATEGORY_COLORS, load_third_places
 from salen_app.workshop_geography import (
     feature_collection_json,
     geometry_label,
@@ -93,6 +94,7 @@ study_radius_km = int(map_context.get("study_radius_km", 8))
 show_study_area = bool(map_context.get("show_study_area", True))
 show_connections = bool(map_context.get("show_connections", True))
 show_package_service = bool(map_context.get("show_package_service", True))
+show_third_places = bool(map_context.get("show_third_places", True))
 selected_layer_labels = list(map_context.get("selected_layer_labels", []))
 selected_layer_ids = tuple(
     LAYER_LABEL_TO_ID[label] for label in selected_layer_labels if label in LAYER_LABEL_TO_ID
@@ -105,6 +107,7 @@ if map_context.get("source"):
         + len(selected_layer_labels)
         + int(show_connections)
         + int(show_package_service)
+        + int(show_third_places)
         + int(show_study_area)
     )
     st.success(
@@ -225,6 +228,42 @@ if show_package_service:
         ).add_to(package_group)
     package_group.add_to(workshop_map)
 
+third_place_result = (
+    load_third_places(
+        float(selected_place["lat"]),
+        float(selected_place["lon"]),
+        study_radius_km,
+    )
+    if show_third_places
+    else {"available": False, "places": []}
+)
+visible_third_places = third_place_result.get("places", [])
+if show_third_places and visible_third_places:
+    third_place_group = folium.FeatureGroup(name="Möjliga tredje platser (OSM)", show=True)
+    for point in visible_third_places:
+        red, green, blue, alpha = point["color"]
+        folium.CircleMarker(
+            location=[point["lat"], point["lon"]],
+            radius=6,
+            color="#ffffff",
+            weight=1,
+            fill=True,
+            fill_color=f"#{red:02x}{green:02x}{blue:02x}",
+            fill_opacity=alpha / 255,
+            tooltip=f"{point['name']} · {point['category']}",
+            popup=folium.Popup(
+                (
+                    f"<strong>{escape(point['name'])}</strong><br>"
+                    f"{escape(point['category'])} · {escape(point['type_label'])}<br>"
+                    f"Öppettider: {escape(point['opening_hours'])}<br>"
+                    "<em>OSM – behöver verifieras</em><br>"
+                    f"<a href='{escape(point['osm_url'])}' target='_blank'>Öppna i OSM</a>"
+                ),
+                max_width=320,
+            ),
+        ).add_to(third_place_group)
+    third_place_group.add_to(workshop_map)
+
 context_layers = load_context_layers(
     study_radius_km,
     selected_layer_ids,
@@ -337,6 +376,19 @@ if show_package_service:
     legend_items.append(
         "<span><i class='legend-dot' style='background:#DA9126'></i>Paketservice</span>"
     )
+if show_third_places:
+    third_place_categories = sorted(
+        {point["category"] for point in visible_third_places}
+    )
+    if third_place_categories:
+        legend_items.append("<strong>Möjliga tredje platser</strong>")
+    for category in third_place_categories:
+        red, green, blue, alpha = CATEGORY_COLORS[category]
+        legend_items.append(
+            "<span><i class='legend-dot' "
+            f"style='background:rgba({red},{green},{blue},{alpha / 255:.2f})'></i>"
+            f"{escape(category)}</span>"
+        )
 for layer_id in selected_layer_ids:
     config = LAYER_CONFIG[layer_id]
     fill_red, fill_green, fill_blue, fill_alpha = config["fill_color"]

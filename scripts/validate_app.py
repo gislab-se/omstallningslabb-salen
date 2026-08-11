@@ -46,6 +46,24 @@ def validate_core() -> None:
     assert PACKAGE_DELIVERY_PROFILE["service_clusters"] == "12"
     assert "package-service" in {layer.id for layer in package_deck.layers}
 
+    third_place_deck = build_deck(
+        PLACES,
+        "salen_by",
+        third_places=[
+            {
+                "id": "osm-node-1",
+                "name": "Testcafé",
+                "lat": 61.15,
+                "lon": 13.26,
+                "category": "Mat och fika",
+                "type_label": "Café",
+                "source_status": "OSM – behöver verifieras",
+                "color": [198, 100, 38, 230],
+            }
+        ],
+    )
+    assert "third-places-osm" in {layer.id for layer in third_place_deck.layers}
+
     circle = geodesic_circle(15)
     assert len(circle) == 97
     assert circle[0] == circle[-1]
