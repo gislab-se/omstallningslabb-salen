@@ -39,7 +39,11 @@ DEFAULT_CONTEXT_LAYERS = {
 }
 
 
-def render_shared_sidebar() -> dict[str, Any]:
+def render_shared_sidebar(
+    *,
+    include_basemap: bool = False,
+    workspace_caption: str | None = None,
+) -> dict[str, Any]:
     """Render the same synchronized controls on all three geographic work pages."""
     place_names = {place["id"]: place["name"] for place in PLACES}
     kind_options = sorted({place["kind"] for place in PLACES})
@@ -47,7 +51,19 @@ def render_shared_sidebar() -> dict[str, Any]:
     with st.sidebar:
         st.caption("SÄLENFJÄLLEN · GEMENSAM ARBETSYTA")
         st.subheader(":material/tune: Kart- och grafverktyg")
-        st.caption("Valen delas mellan kartan, Sambandskartan och Projektverkstaden.")
+        st.caption(
+            workspace_caption
+            or "Valen delas mellan kartan, Sambandskartan och Projektverkstaden."
+        )
+        basemap_choice = "Karta"
+        if include_basemap:
+            basemap_choice = st.segmented_control(
+                "Bakgrundskarta",
+                ["Karta", "Satellit"],
+                default="Satellit",
+                key="shared_basemap_choice",
+                persist_state="session",
+            )
         selected_id = st.selectbox(
             "Fokuserad plats",
             options=list(place_names),
@@ -165,4 +181,5 @@ def render_shared_sidebar() -> dict[str, Any]:
         "show_holiday_home_areas": show_holiday_home_areas,
         "show_building_use": show_building_use,
         "relations": relations or [],
+        "basemap_choice": basemap_choice or "Karta",
     }

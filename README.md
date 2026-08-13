@@ -27,6 +27,27 @@ python -m venv .venv
 
 Appen är utvecklad och validerad mot Streamlit 1.60.0.
 
+## Separat scenario-MVP
+
+En isolerad prototyp för bebyggelsescenarier i Västra Trollbäcken finns i
+`prototype/scenario_prototype_app.py`. Den ingår ännu inte i huvudappens
+navigation och kan därför utvecklas och granskas utan att störa workshopappen.
+
+```powershell
+& ".\.venv\Scripts\python.exe" -m streamlit run prototype\scenario_prototype_app.py --server.port 8510
+```
+
+Den långsiktiga planen, testcyklerna och kriterierna för att koppla in modulen i
+huvudappen finns i `MVP_PLAN.md`.
+
+Prototypen innehåller även ett T3-testprotokoll. När tre scenarier har sparats
+kan en anonym testrespons registreras efter jämförelsen och exporteras som JSON.
+Svaren ligger endast i den aktuella webbläsarsessionen tills de exporteras.
+
+Varje scenario kan bedömas mot uttryckliga mål för minsta bostadskapacitet och
+minsta sammanhängande obebyggda andel. Målstatusen sparas med scenariot utan att
+räknas om till en dold totalpoäng.
+
 ## Relationsgrafen
 
 Kartans valda plats delas med sidan Sambandskarta och styr grafens fokus. Användaren kan välja
