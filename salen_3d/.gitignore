@@ -1,0 +1,9 @@
+node_modules/
+dist/
+public/data/terrain/*.bin
+public/data/terrain/*.json
+!public/data/terrain/README.md
+*.tif
+*.tiff
+data/raw/
+.env.local
