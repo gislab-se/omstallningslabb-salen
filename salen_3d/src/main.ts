@@ -14,6 +14,8 @@ type TerrainMetadata = {
   maxElevation: number;
   center: { lat: number; lon: number };
   heightFile: string;
+  maskFile?: string;
+  validMask?: Uint8Array;
   source: string;
   generatedAt: string;
 };
@@ -35,6 +37,7 @@ app.innerHTML = `
     <label class="switch"><input id="roads" type="checkbox" checked /><span>Visa vägar</span></label>
     <label class="switch"><input id="wireframe" type="checkbox" /><span>Visa terrängnät</span></label>
     <hr /><p class="hint">Dra för att vrida · scrolla för att zooma</p>
+    <label class="switch"><input id="contours" type="checkbox" /><span>Visa h&ouml;jdkurvor (10 m)</span></label>
   </aside>
   <section class="info"><strong id="place-name">Pilotområde</strong><span id="place-description">Hundfjället · Tandådalen · Västra Trollbäcken</span></section>
   <p class="attribution">Höjddata: <span id="attribution">illustrativ reservterräng – ej analysunderlag</span></p>`;
@@ -67,9 +70,12 @@ scene.add(sun);
 const terrainGroup = new THREE.Group();
 const placesGroup = new THREE.Group();
 const roadsGroup = new THREE.Group();
-scene.add(terrainGroup, roadsGroup, placesGroup);
+const contoursGroup = new THREE.Group();
+contoursGroup.visible = false;
+scene.add(terrainGroup, roadsGroup, contoursGroup, placesGroup);
 let terrainMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | undefined;
 let roadMaterials: LineMaterial[] = [];
+let contourMaterial: THREE.LineBasicMaterial | undefined;
 let exaggeration = 1.8;
 
 function fallbackTerrain(width = 220, height = 180): TerrainMetadata & { values: Float32Array } {
@@ -95,6 +101,14 @@ async function loadTerrain(): Promise<TerrainMetadata & { values: Float32Array }
     });
     const values = new Float32Array(buffer);
     if (values.length !== metadata.width * metadata.height) throw new Error('Fel storlek på höjdgridet');
+    if (metadata.maskFile) {
+      const maskBuffer = await fetch(`data/terrain/${metadata.maskFile}`).then(response => {
+        if (!response.ok) throw new Error('Kunde inte lÃ¤sa terrÃ¤ngmasken');
+        return response.arrayBuffer();
+      });
+      if (maskBuffer.byteLength !== values.length) throw new Error('Fel storlek pÃ¥ terrÃ¤ngmasken');
+      metadata.validMask = new Uint8Array(maskBuffer);
+    }
     return { ...metadata, values };
   } catch {
     return fallbackTerrain();
@@ -107,7 +121,7 @@ function heightColor(value: number, min: number, max: number): THREE.Color {
 }
 
 function buildTerrain(data: TerrainMetadata & { values: Float32Array }) {
-  const { width, height, cellSize, values, minElevation, maxElevation } = data;
+  const { width, height, cellSize, values, minElevation, maxElevation, validMask } = data;
   const positions = new Float32Array(width * height * 3);
   const colors = new Float32Array(width * height * 3);
   for (let row = 0; row < height; row += 1) for (let col = 0; col < width; col += 1) {
@@ -122,6 +136,7 @@ function buildTerrain(data: TerrainMetadata & { values: Float32Array }) {
   const indices: number[] = [];
   for (let row = 0; row < height - 1; row += 1) for (let col = 0; col < width - 1; col += 1) {
     const a = row * width + col, b = a + 1, c = a + width, d = c + 1;
+    if (validMask && (!validMask[a] || !validMask[b] || !validMask[c] || !validMask[d])) continue;
     indices.push(a, c, b, b, c, d);
   }
   const geometry = new THREE.BufferGeometry();
@@ -151,6 +166,58 @@ function buildTerrain(data: TerrainMetadata & { values: Float32Array }) {
   camera.position.copy(center).add(new THREE.Vector3(extent * .92, extent * .66, extent * .92));
   camera.lookAt(center);
   controls.update();
+}
+
+function addContours(data: TerrainMetadata & { values: Float32Array }, interval = 10) {
+  const { width, height, cellSize, values, minElevation, maxElevation, validMask } = data;
+  const segments: number[] = [];
+  const xOffset = (width - 1) / 2;
+  const zOffset = (height - 1) / 2;
+
+  // Marching squares over the terrain grid. A small offset prevents the lines
+  // from disappearing into the terrain surface at shallow viewing angles.
+  for (let level = Math.ceil(minElevation / interval) * interval; level <= maxElevation; level += interval) {
+    for (let row = 0; row < height - 1; row += 1) for (let col = 0; col < width - 1; col += 1) {
+      const cell = row * width + col;
+      if (validMask && (!validMask[cell] || !validMask[cell + 1] || !validMask[cell + width] || !validMask[cell + width + 1])) continue;
+      const corners = [
+        values[row * width + col], values[row * width + col + 1],
+        values[(row + 1) * width + col + 1], values[(row + 1) * width + col],
+      ];
+      const crossings: Array<[number, number]> = [];
+      const edges: Array<[number, number, number, number]> = [[0, 1, 0, 0], [1, 2, 1, 0], [2, 3, 1, 1], [3, 0, 0, 1]];
+      edges.forEach(([start, end, x, z]) => {
+        const a = corners[start], b = corners[end];
+        if ((a < level && b >= level) || (a >= level && b < level)) {
+          const t = (level - a) / (b - a);
+          const endX = end === 1 || end === 2 ? 1 : 0;
+          const endZ = end >= 2 ? 1 : 0;
+          crossings.push([col + x + (endX - x) * t, row + z + (endZ - z) * t]);
+        }
+      });
+      if (crossings.length === 2 || crossings.length === 4) {
+        const pairs: Array<[number, number]> = crossings.length === 2 ? [[0, 1]] : [[0, 1], [2, 3]];
+        pairs.forEach(([a, b]) => {
+          const start = crossings[a], end = crossings[b];
+          segments.push(
+            (start[0] - xOffset) * cellSize, level * exaggeration + 9, (start[1] - zOffset) * cellSize,
+            (end[0] - xOffset) * cellSize, level * exaggeration + 9, (end[1] - zOffset) * cellSize,
+          );
+        });
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(segments, 3));
+  contourMaterial = new THREE.LineBasicMaterial({ color: '#f5d58c', transparent: true, opacity: .72, depthWrite: false });
+  contoursGroup.add(new THREE.LineSegments(geometry, contourMaterial));
+}
+
+function clearContours() {
+  contoursGroup.children.forEach(child => (child as THREE.LineSegments).geometry.dispose());
+  contoursGroup.clear();
+  contourMaterial?.dispose();
+  contourMaterial = undefined;
 }
 
 function localCoordinates(lon: number, lat: number, metadata: TerrainMetadata) {
@@ -221,6 +288,8 @@ function updateExaggeration(value: number, data: TerrainMetadata & { values: Flo
   terrainMesh?.geometry.dispose();
   terrainMesh?.material.dispose();
   buildTerrain(data);
+  clearContours();
+  if (contoursGroup.visible) addContours(data);
   placesGroup.clear();
   roadsGroup.clear();
   roadMaterials.forEach(material => material.dispose());
@@ -265,6 +334,10 @@ async function init() {
   slider.addEventListener('input', () => { (document.querySelector('#exaggeration-value') as HTMLOutputElement).value = `× ${slider.value.replace('.', ',')}`; updateExaggeration(Number(slider.value), terrain); });
   document.querySelector<HTMLInputElement>('#labels')!.addEventListener('change', event => { placesGroup.visible = (event.currentTarget as HTMLInputElement).checked; });
   document.querySelector<HTMLInputElement>('#roads')!.addEventListener('change', event => { roadsGroup.visible = (event.currentTarget as HTMLInputElement).checked; });
+  document.querySelector<HTMLInputElement>('#contours')!.addEventListener('change', event => {
+    contoursGroup.visible = (event.currentTarget as HTMLInputElement).checked;
+    if (contoursGroup.visible && contoursGroup.children.length === 0) addContours(terrain);
+  });
   document.querySelector<HTMLInputElement>('#wireframe')!.addEventListener('change', event => { if (terrainMesh) terrainMesh.material.wireframe = (event.currentTarget as HTMLInputElement).checked; });
   resize();
 }

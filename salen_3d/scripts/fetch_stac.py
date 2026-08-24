@@ -30,7 +30,7 @@ def load_local_credentials() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bbox", type=float, nargs=4, metavar=("WEST", "SOUTH", "EAST", "NORTH"), required=True, help="WGS84")
-    parser.add_argument("--collection", default=os.environ.get("LM_STAC_COLLECTION", "mhm-67_3"))
+    parser.add_argument("--collection", default=os.environ.get("LM_STAC_COLLECTION", "dtm-cog"))
     parser.add_argument("--asset", default=os.environ.get("LM_STAC_ASSET", "data"))
     parser.add_argument("--output", type=Path, default=Path("data/raw"))
     args = parser.parse_args()
@@ -53,7 +53,15 @@ def main() -> None:
         timeout=60,
     )
     response.raise_for_status()
-    items = response.json().get("features", [])
+    page = response.json()
+    items = page.get("features", [])
+    # STAC search results are paginated. Following the ``next`` links is
+    # essential for larger areas such as the full Sälenfjällen model.
+    while next_link := next((link.get("href") for link in page.get("links", []) if link.get("rel") == "next"), None):
+        response = requests.get(next_link, auth=auth, timeout=60)
+        response.raise_for_status()
+        page = response.json()
+        items.extend(page.get("features", []))
     if not items:
         raise SystemExit("STAC-sökningen gav inga träffar.")
     args.output.mkdir(parents=True, exist_ok=True)

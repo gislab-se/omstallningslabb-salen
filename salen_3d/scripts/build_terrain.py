@@ -57,11 +57,18 @@ def main() -> None:
         raise SystemExit("Inga giltiga höjdvärden hittades i den valda rutan.")
 
     # Fyll enstaka tomma celler med median. Större NoData-områden ska granskas före publicering.
+    # Keep a validity mask so the browser can leave larger NoData areas out
+    # of the terrain mesh instead of presenting them as invented flat ground.
+    valid_mask = valid.astype("uint8", copy=True)
+    # Fill values only to keep the Float32 grid finite for labels and other
+    # overlays. The companion mask controls which terrain faces are rendered.
     values[~valid] = float(np.nanmedian(values))
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
     binary_path = output / f"{args.name}.bin"
+    mask_path = output / f"{args.name}-valid.bin"
     values.astype("<f4", copy=False).tofile(binary_path)
+    valid_mask.tofile(mask_path)
 
     to_wgs84 = Transformer.from_crs("EPSG:3006", "EPSG:4326", always_xy=True)
     center_lon, center_lat = to_wgs84.transform((west + east) / 2, (south + north) / 2)
@@ -73,6 +80,7 @@ def main() -> None:
         "maxElevation": round(float(np.max(values)), 2),
         "center": {"lat": center_lat, "lon": center_lon},
         "heightFile": binary_path.name,
+        "maskFile": mask_path.name,
         "source": "Lantmäteriet, Markhöjdmodell Nedladdning. Plan: SWEREF 99 TM. Höjd: RH 2000.",
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "processing": {"targetCrs": "EPSG:3006", "bbox": args.bbox, "resolutionMetres": args.resolution, "inputs": [path.name for path in args.input]},
