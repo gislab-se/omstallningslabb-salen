@@ -252,13 +252,13 @@ function addPlaceMarkers(places: Place[], metadata: TerrainMetadata) {
 }
 
 function addRoads(roads: RoadsGeoJSON, metadata: TerrainMetadata & { values: Float32Array }) {
-  const styles: Record<string, { color: number; width: number }> = {
-    '2': { color: 0xaeb8bd, width: 3.8 },
-    '4': { color: 0xaeb8bd, width: 3.2 },
-    '5': { color: 0xaeb8bd, width: 2.8 },
-    '7': { color: 0xaeb8bd, width: 2.3 },
-    '8': { color: 0xaeb8bd, width: 1.8 },
-    '9': { color: 0xaeb8bd, width: 1.3 },
+  const styles: Record<string, { color: number; width: number; opacity: number }> = {
+    '2': { color: 0xe4edf0, width: 5.3, opacity: .94 },
+    '4': { color: 0xd5dfe3, width: 3.9, opacity: .84 },
+    '5': { color: 0xc4d0d5, width: 3.0, opacity: .70 },
+    '7': { color: 0xb5c1c6, width: 2.25, opacity: .58 },
+    '8': { color: 0xa8b5ba, width: 1.7, opacity: .46 },
+    '9': { color: 0x9aa7ac, width: 1.25, opacity: .38 },
   };
   const segments = new Map<string, THREE.Vector3[]>();
   roads.features.forEach(feature => {
@@ -275,7 +275,7 @@ function addRoads(roads: RoadsGeoJSON, metadata: TerrainMetadata & { values: Flo
     const style = styles[roadClass] ?? styles['9'];
     const geometry = new LineSegmentsGeometry();
     geometry.setPositions(points.flatMap(point => point.toArray()));
-    const material = new LineMaterial({ color: style.color, linewidth: style.width, transparent: true, opacity: roadClass === '2' ? .95 : .78, worldUnits: false });
+    const material = new LineMaterial({ color: style.color, linewidth: style.width, transparent: true, opacity: style.opacity, worldUnits: false });
     material.resolution.set(window.innerWidth, window.innerHeight);
     roadMaterials.push(material);
     roadsGroup.add(new LineSegments2(geometry, material));

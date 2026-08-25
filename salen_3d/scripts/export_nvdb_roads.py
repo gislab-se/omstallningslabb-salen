@@ -12,37 +12,54 @@ from pyproj import Transformer
 
 
 DEFAULT_SOURCE = Path(r"C:\gislab\data\data_handpalagd\dalarna\funkvagklass_salen.gpkg")
-LAYER = "dalarnas_ln__nvdb_dk_o_38_funkvagklass"
+LAYER = "funkvagklass_valid_terrain_1kmbuff"
 
 
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
+    parser.add_argument("--layer", default=LAYER, help="GeoPackage-lager med väggeometrier")
     parser.add_argument("--bbox", type=float, nargs=4, default=(387500, 6780000, 410000, 6787500), metavar=("WEST", "SOUTH", "EAST", "NORTH"))
     parser.add_argument("--tolerance", type=float, default=10.0, help="Förenklingstolerans i meter")
     parser.add_argument("--output", type=Path, default=Path("public/data/roads.geojson"))
     return parser.parse_args()
 
 
-def gpkg_linestring(blob: bytes) -> list[tuple[float, float]]:
-    """Read a non-empty GeoPackage LineString (header + WKB) without GDAL."""
+def _wkb_lines(blob: bytes, offset: int) -> tuple[list[list[tuple[float, float]]], int]:
+    """Read a LineString or MultiLineString WKB payload without GDAL."""
+    byte_order = "<" if blob[offset] == 1 else ">"
+    geometry_type = struct.unpack_from(f"{byte_order}I", blob, offset + 1)[0]
+    base_type = geometry_type % 1000
+    dimensions = 2 + (1 if 1000 <= geometry_type < 2000 or geometry_type >= 3000 else 0) + (1 if 2000 <= geometry_type < 4000 else 0)
+    if base_type == 2:
+        count = struct.unpack_from(f"{byte_order}I", blob, offset + 5)[0]
+        start = offset + 9
+        points = [
+            struct.unpack_from(f"{byte_order}dd", blob, start + index * dimensions * 8)
+            for index in range(count)
+        ]
+        return [points], start + count * dimensions * 8
+    if base_type == 5:
+        count = struct.unpack_from(f"{byte_order}I", blob, offset + 5)[0]
+        lines: list[list[tuple[float, float]]] = []
+        cursor = offset + 9
+        for _ in range(count):
+            part, cursor = _wkb_lines(blob, cursor)
+            lines.extend(part)
+        return lines, cursor
+    raise ValueError(f"Förväntade LineString eller MultiLineString, fick WKB-typ {geometry_type}")
+
+
+def gpkg_lines(blob: bytes) -> list[list[tuple[float, float]]]:
+    """Read a non-empty GeoPackage line geometry (header + WKB) without GDAL."""
     if blob[:2] != b"GP":
         raise ValueError("Inte en GeoPackage-geometri")
     flags = blob[3]
     envelope_code = (flags >> 1) & 0b111
     envelope_sizes = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}
     offset = 8 + envelope_sizes[envelope_code]
-    byte_order = "<" if blob[offset] == 1 else ">"
-    geometry_type = struct.unpack_from(f"{byte_order}I", blob, offset + 1)[0]
-    base_type = geometry_type % 1000
-    dimensions = 2 + (1 if 1000 <= geometry_type < 2000 or geometry_type >= 3000 else 0) + (1 if 2000 <= geometry_type < 4000 else 0)
-    if base_type != 2:
-        raise ValueError(f"Förväntade LineString, fick WKB-typ {geometry_type}")
-    count = struct.unpack_from(f"{byte_order}I", blob, offset + 5)[0]
-    return [
-        struct.unpack_from(f"{byte_order}dd", blob, offset + 9 + index * dimensions * 8)
-        for index in range(count)
-    ]
+    lines, _ = _wkb_lines(blob, offset)
+    return lines
 
 
 def point_distance(point: tuple[float, float], start: tuple[float, float], end: tuple[float, float]) -> float:
@@ -73,23 +90,24 @@ def main() -> None:
     west, south, east, north = args.bbox
     transform = Transformer.from_crs("EPSG:3006", "EPSG:4326", always_xy=True)
     connection = sqlite3.connect(args.source)
-    rows = connection.execute(f"SELECT fid, geom, Klass FROM {LAYER}").fetchall()
+    rows = connection.execute(f"SELECT fid, geom, Klass FROM {args.layer}").fetchall()
     features = []
     for fid, blob, road_class in rows:
         try:
-            points = gpkg_linestring(blob)
+            lines = gpkg_lines(blob)
         except ValueError:
             continue
-        xs, ys = zip(*points)
-        if max(xs) < west or min(xs) > east or max(ys) < south or min(ys) > north:
-            continue
-        simplified = simplify(points, args.tolerance)
-        coordinates = [transform.transform(x, y) for x, y in simplified]
-        features.append({
-            "type": "Feature",
-            "properties": {"id": fid, "klass": road_class or "Okänd"},
-            "geometry": {"type": "LineString", "coordinates": coordinates},
-        })
+        for part_index, points in enumerate(lines):
+            xs, ys = zip(*points)
+            if max(xs) < west or min(xs) > east or max(ys) < south or min(ys) > north:
+                continue
+            simplified = simplify(points, args.tolerance)
+            coordinates = [transform.transform(x, y) for x, y in simplified]
+            features.append({
+                "type": "Feature",
+                "properties": {"id": f"{fid}-{part_index}", "klass": road_class or "Okänd"},
+                "geometry": {"type": "LineString", "coordinates": coordinates},
+            })
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Skrev {args.output} med {len(features)} NVDB-vägar")
