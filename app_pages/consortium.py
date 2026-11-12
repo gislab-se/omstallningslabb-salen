@@ -2,62 +2,52 @@ from __future__ import annotations
 
 import streamlit as st
 
-from salen_app.catalog import CONSORTIUM_ROLES
-
-
-st.markdown(
-    "Ett starkt projektkonsortium behöver både en gemensam idé och tydligt avgränsade bidrag. "
-    "Rollerna nedan är ett diskussionsunderlag inför mötet."
+from salen_app.catalog import (
+    COLLABORATION_OPPORTUNITY,
+    CONSORTIUM_ROLES,
+    CONSORTIUM_STRENGTH,
 )
 
-role_columns = st.columns(2)
+
+st.markdown(f"**{CONSORTIUM_STRENGTH}**")
+st.caption(
+    "Rollerna beskriver kompetenser och möjliga bidrag enligt konsortiets diskussion. "
+    "Ansvar, mandat och resurser i ett gemensamt uppdrag förankras med berörda parter."
+)
+
+role_columns = st.columns(2, gap="large")
 for index, role in enumerate(CONSORTIUM_ROLES):
     with role_columns[index % 2]:
-        color = "green" if role["name"] == "GISlab" else "orange"
-        st.badge(role["status"], color=color)
-        st.subheader(role["name"])
-        st.markdown(f"**{role['role']}**")
-        st.write(role["contribution"])
+        with st.container(border=True):
+            st.subheader(role["name"])
+            st.markdown(f"**{role['role']}**")
+            st.write(role["contribution"])
+            st.caption(role["status"])
 
-st.header("Tre möten – tre beslut")
-timeline = [
-    {
-        "date": "10 augusti",
-        "goal": "Gemensam orientering",
-        "decision": "Välj problem, case, målgrupp och vilken behovsägare som behöver bjudas in.",
-    },
-    {
-        "date": "18 augusti",
-        "goal": "Gemensam projekthypotes",
-        "decision": "Enas om test, indikatorer, partnerroller och GISlabs preliminära arbetspaket.",
-    },
-    {
-        "date": "26 augusti",
-        "goal": "Go/no-go för ansökan",
-        "decision": "Fastställ kärnberättelse, ansvar, tid, budget och nästa steg mot projektansökan.",
-    },
-]
-timeline_columns = st.columns(3)
-for column, item in zip(timeline_columns, timeline):
-    with column:
-        st.badge(item["date"], color="blue")
-        st.subheader(item["goal"])
-        st.write(item["decision"])
-
-st.header("Frågor vi behöver få svar på")
-questions = [
-    "Vilket beslut eller arbetssätt ska projektet förändra?",
-    "Vem äger problemet och har rådighet att genomföra ett test?",
-    "Vilka boende eller användare ska vara med och formulera problemet?",
-    "Hur kompletterar vi de fyra redan finansierade Sälenprojekten?",
-    "Vilket eget arbetspaket och vilken budget ska GISlab ansvara för?",
-    "Vad kan testas i Sälen och sedan skalas till andra turistorter?",
-]
-for question in questions:
-    st.markdown(f"- {question}")
-
-st.info(
-    "GISlab bör beskrivas som projektpart med ansvar för geodata, analys, indikatorer "
-    "och den digitala prototypen – inte enbart som teknisk stödfunktion.",
-    icon=":material/business_center:",
+st.header("Möjlig samverkan med Trivector")
+st.write(COLLABORATION_OPPORTUNITY)
+st.markdown(
+    "Ett gemensamt fall kan börja i en vardagssituation och koppla samman **behov, "
+    "platser, tider och aktörer**. Gruppen kan gestalta alternativ, undersöka "
+    "konsekvenser och identifiera vilka beslut och samarbeten som behövs."
 )
+
+st.subheader("Aktörer som behöver knytas till det valda fallet")
+st.markdown(
+    "- **Behovsägare:** kommun, markägare eller verksamhet med behov, rådighet och testmiljö.\n"
+    "- **Berörda människor:** boende, säsongsanställda, besökare och andra användare "
+    "som bidrar till problemformulering och prövning.\n"
+    "- **Labb och följeforskning:** möjliga kontakter för samordning, lärande och "
+    "utvärdering, exempelvis via Högskolan Dalarna."
+)
+
+st.header("Frågor att förankra tillsammans")
+for question in [
+    "Vilken vardagssituation eller planeringsfråga är viktigast att undersöka?",
+    "Vilket underlag och vilka erfarenheter finns redan i Trivectors arbete?",
+    "Vilka människor behöver medverka och vilka aktörer kan genomföra förändringar?",
+    "Hur kan geografisk analys, gestaltning och dialog bidra till planeringsmodellen?",
+    "Vad ska ett första gemensamt test visa, och hur dokumenterar vi lärandet?",
+    "Hur fördelar vi ansvar, resurser och nästa steg om vi går vidare?",
+]:
+    st.markdown(f"- {question}")

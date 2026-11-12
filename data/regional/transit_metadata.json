@@ -1,0 +1,19 @@
+{
+  "region": "Dalarna",
+  "reference_week_start": "2026-08-31",
+  "reference_week_end": "2026-09-06",
+  "source_name": "Trafiklab GTFS Regional / Dalatrafik",
+  "source_url": "https://www.trafiklab.se/api/gtfs-datasets/gtfs-regional/",
+  "delivery_bounds": [
+    12.0,
+    59.7,
+    17.0,
+    62.6
+  ],
+  "stops": 8916,
+  "route_shapes": 1353,
+  "stops_excluded": 5238,
+  "stop_selection": "Boarding stops (location_type=0 or empty) within delivery bounds; parent stations excluded.",
+  "route_note": "GTFS shapes, not straight links. Variants may have no service in the reference week.",
+  "simplification_degrees": 5e-05
+}

@@ -485,7 +485,7 @@ PROJECT_TRACKS = [
         "question": "Hur kan en turismnod bli en inkluderande mötesplats för hela lokalsamhället?",
         "test": "Prototypa program, öppettider och tillgänglighetsåtgärder tillsammans med olika användargrupper.",
         "indicators": ["Åretruntöppna funktioner", "Blandning av målgrupper", "Upplevd tillhörighet", "Resmöjligheter"],
-        "fit": "Ger Kia och Lablab ett starkt plats- och gestaltningsspår och GISlab en mätbar geografisk roll.",
+        "fit": "Förenar fysisk planering, rumslig gestaltning, geografisk analys och dialog om platsens kvaliteter.",
     },
     {
         "id": "vardag_utan_bil",
@@ -501,36 +501,72 @@ PROJECT_TRACKS = [
 
 CONSORTIUM_ROLES = [
     {
-        "name": "Kia",
-        "role": "Fysisk planering och gestaltning",
-        "contribution": "Planprocess, landskapsarkitektur, platskvalitet och kontakt med kommunala planfrågor.",
-        "status": "Diskussionsunderlag",
-    },
-    {
-        "name": "Lablab",
-        "role": "Landskap och konceptutveckling",
-        "contribution": "Landskapsanalys, samskapande och utveckling av rumsliga koncept – bekräftas gemensamt.",
-        "status": "Behöver förankras",
-    },
-    {
         "name": "GISlab",
-        "role": "Geografisk analys och digital prototyp",
-        "contribution": "Dataintegration, rumslig analys, visualisering, indikatorer och en skalbar digital metod.",
-        "status": "Föreslaget arbetspaket",
+        "role": "GIS-expert och utvecklare",
+        "contribution": (
+            "Geografisk analys, dataintegration och snabb utveckling av interaktiva verktyg. "
+            "Gör frågor, rumsliga samband och alternativa framtider möjliga att undersöka "
+            "tillsammans och synliggör antaganden och kunskapsbehov."
+        ),
+        "status": "Kompetens och möjligt bidrag",
     },
     {
-        "name": "Behovsägare",
-        "role": "Rådighet och testmiljö",
-        "contribution": "Kommun eller anläggningsaktör som äger problemet, bidrar med data och kan genomföra testet.",
-        "status": "Måste identifieras",
+        "name": "Kia",
+        "role": "Kommunal planarkitekt · Malung-Sälen",
+        "contribution": (
+            "Fysisk planering, lokal förankring och kunskap om kommunens planeringsprocesser. "
+            "Kopplar idéer till aktuella planeringsfrågor och hjälper till att identifiera "
+            "berörda aktörer, rådighet och möjliga vägar till genomförande."
+        ),
+        "status": "Kompetens och möjligt bidrag",
     },
     {
-        "name": "Högskolan Dalarna",
-        "role": "Följeforskning",
-        "contribution": "Forskningsanknytning och utvärdering av inkluderande omställning.",
-        "status": "Dialog via labbet",
+        "name": "Alexander",
+        "role": "Arkitekt och samhällsplanerare",
+        "contribution": (
+            "Utvecklar rumsliga alternativ och gestaltar samband mellan bebyggelse, "
+            "landskap och vardagsliv. Gör det möjligt att diskutera hur olika strukturer "
+            "skapar platskvaliteter och påverkar människors möjligheter."
+        ),
+        "status": "Kompetens och möjligt bidrag",
+    },
+    {
+        "name": "Christina",
+        "role": "Kommunikatör",
+        "contribution": (
+            "Kommunikation, begriplighet och dialog genom hela processen. Hjälper till "
+            "att formulera frågor, fånga olika erfarenheter och dokumentera gemensamt "
+            "lärande samt varför förslag förändras."
+        ),
+        "status": "Kompetens och möjligt bidrag",
+    },
+    {
+        "name": "Daniel",
+        "role": "Statsvetare och konstvetare",
+        "contribution": (
+            "Om Daniel medverkar kan han tillföra perspektiv på inflytande, representation "
+            "och hur förändringar "
+            "får legitimitet. Bidrar även till frågor om kultur, platsens identitet och "
+            "hur olika grupper uppfattar samma miljö."
+        ),
+        "status": "Möjligt bidrag om han medverkar",
     },
 ]
+
+
+CONSORTIUM_STRENGTH = (
+    "Konsortiet förenar platsförståelse, geografisk analys, fysisk planering, gestaltning "
+    "och dialog. Tillsammans kan vi undersöka hur en plats fungerar, utveckla möjliga "
+    "förändringar och göra konsekvenserna begripliga för dem som berörs och kan agera."
+)
+
+COLLABORATION_OPPORTUNITY = (
+    "En möjlig roll är att tillsammans med Trivector utveckla, genomföra och pröva ett "
+    "samverkansbaserat arbetssätt nära kopplat till planeringsmodellen. Berättelser om "
+    "vardagsliv kan konkretiseras i kartor och rumsliga alternativ, diskuteras med "
+    "berörda aktörer och bearbetas genom gemensamt lärande. Detta är en "
+    "samarbetsmöjlighet; uppdrag, ansvar och resurser behöver förankras tillsammans."
+)
 
 
 SOURCE_NOTES = [

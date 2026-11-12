@@ -9,6 +9,7 @@ from salen_app.catalog import PACKAGE_SERVICE_POINTS, place_by_id
 from salen_app.holiday_home_areas import load_holiday_home_areas
 from salen_app.network_view import mermaid_definition, network_for_place, pyvis_html
 from salen_app.shared_sidebar import render_shared_sidebar
+from salen_app.regional_data import load_regional_layers, render_regional_summary
 from salen_app.spatial_context import (
     BOREAL_LAYER_LABEL,
     LAYER_CONFIG,
@@ -38,6 +39,7 @@ with st.expander("Vad bygger Sambandskartan på?", expanded=False, icon=":materi
     )
 
 sidebar = render_shared_sidebar()
+regional_layers = load_regional_layers(sidebar)
 selected_id = sidebar["selected_id"]
 relations = sidebar["relations"]
 
@@ -53,6 +55,10 @@ if sidebar["show_holiday_home_areas"]:
 if sidebar["show_building_use"]:
     active_map_layers.append("Byggnadstyper")
 active_map_layers.extend(sidebar["selected_layer_labels"])
+if sidebar["show_worldpop"]:
+    active_map_layers.append("Befolkning 2026")
+if sidebar["show_transit_stops"] or sidebar["show_transit_routes"]:
+    active_map_layers.append("Kollektivtrafik")
 
 with st.expander("Gemensamt urval för karta och Sambandskarta", expanded=True, icon=":material/layers:"):
     st.caption(
@@ -88,6 +94,9 @@ st.caption(
 )
 
 data_context: dict[str, object] = {}
+data_context["population"] = regional_layers["population"]
+data_context["transit"] = regional_layers["transit"]
+render_regional_summary(regional_layers)
 if "Tredje platser" in relations:
     result = load_third_places(float(place["lat"]), float(place["lon"]), study_radius_km)
     counts = Counter(item["category"] for item in result.get("places", []))

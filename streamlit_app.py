@@ -33,18 +33,18 @@ shared_tool_pages = {"Platser och samband", "Sambandskarta", "Projektverkstad"}
 
 if page.title not in shared_tool_pages:
     with st.sidebar:
-        st.subheader("Inför den 10 augusti")
-        st.badge("Version 0.1 – arbetsmaterial", color="green", icon=":material/construction:")
+        st.subheader("Projektverkstad Sälenfjällen")
+        st.badge("Arbetsmaterial", color="green", icon=":material/construction:")
         st.caption(
-            "Appen ger en gemensam lägesbild och hjälper Kia, Lablab och GISlab "
-            "att formulera ett möjligt innovationsprojekt."
+            "Gemensamt underlag för att undersöka platser och samband, formulera "
+            "projektidéer och pröva bebyggelsealternativ."
         )
-        with st.expander("Mötets önskade resultat", icon=":material/checklist:"):
+        with st.expander("Projektets fokus", icon=":material/checklist:"):
             st.markdown(
-                "- valt problem och geografiskt case\n"
-                "- identifierad behovsägare\n"
-                "- testbar projekthypotes\n"
-                "- preliminära partnerroller"
+                "- människors behov och platsens förutsättningar\n"
+                "- samband mellan bebyggelse, service och mobilitet\n"
+                "- rumsliga alternativ och gemensamma test\n"
+                "- aktörer, rådighet och nästa steg"
             )
         st.caption("Koordinater och projektspår är diskussionsunderlag och ska verifieras med projektparterna.")
 

@@ -1,21 +1,22 @@
 # Projektverkstad Sälenfjällen
 
-En liten Streamlit-app som hjälper Kia, Lablab och GISlab att skapa en gemensam
-lägesbild och formulera ett möjligt innovationsprojekt inom Omställningslabb
-Sälenfjällen.
+En Streamlit-app för gemensam lägesbild, geografiskt projektarbete och
+bebyggelsescenarier inom Omställningslabb Sälenfjällen. Konsortiet förenar
+geografisk analys och utveckling med fysisk planering, gestaltning och dialog.
 
-Version 0.1 är byggd för arbetsmötet den 10 augusti 2026. Den är ett
-diskussions- och workshopunderlag, inte en färdig projektansökan eller ett
-kommunalt beslutsunderlag.
+Appen är ett diskussions- och workshopunderlag. [Projektöversikten](PROJECT_OVERVIEW.md)
+beskriver syfte, datakällor, status och arbetsprinciper för användare och fortsatt
+utveckling. Samma dokument visas på sidan Lägesbild.
 
 ## Appens sex vyer
 
-1. **Lägesbild** – systemutmaningar, fakta, arbetshypotes och centrala begrepp.
+1. **Lägesbild** – projektöversikt, datakällor, status och labbets bakgrund.
 2. **Platser och samband** – GIS-arbetsyta med lagerkontroller, konstant karta och platsinformation.
 3. **Sambandskarta** – kartans valda plats som relationsgraf för aktörer, målgrupper och systemfrågor.
 4. **Projektspår** – redan finansierade projekt och tre öppna konsortiespår.
-5. **Projektverkstad** – formulär som kan förifyllas från kartan och skapar ett nedladdningsbart projektkort.
-6. **Konsortiet** – preliminära roller, mötesmilstolpar och öppna frågor.
+5. **Projektverkstad** – flikarna **Projektarbete** (karta och projektkort) och
+   **Scenarioverkstad** (avgränsning, bebyggelseredigering, analys och jämförelse).
+6. **Konsortiet** – kompetenser, möjliga bidrag och frågor att förankra inför samverkan.
 
 ## Starta appen
 
@@ -26,6 +27,34 @@ python -m venv .venv
 ```
 
 Appen är utvecklad och validerad mot Streamlit 1.60.0.
+
+## Scenarioverkstad
+
+Scenarioverkstaden finns som flik i huvudappens **Projektverkstad**. De två
+flikarna delar kartpanel och förblir monterade vid flikbyte, så att lokala
+redigeringar och formulär bevaras. Scenarioobjekten ligger kvar även när kartans
+plats eller radie ändras.
+
+Gemensam rendering finns i `prototype/scenario_workshop.py`; projektarbetets
+karta och formulär finns i `salen_app/project_workshop.py`. Båda använder
+befintlig beräknings- och exportlogik.
+
+Den fristående startfilen finns kvar och använder samma scenarioverkstad:
+
+```powershell
+& ".\.venv\Scripts\python.exe" -m streamlit run prototype\scenario_prototype_app.py --server.port 8510
+```
+
+Den långsiktiga planen och testcyklerna finns i `MVP_PLAN.md`. Integrationen är
+teknisk; första dokumenterade användartestet och verifierad plangeometri återstår.
+
+Prototypen innehåller även ett T3-testprotokoll. När tre scenarier har sparats
+kan en anonym testrespons registreras efter jämförelsen och exporteras som JSON.
+Svaren ligger endast i den aktuella webbläsarsessionen tills de exporteras.
+
+Varje scenario kan bedömas mot uttryckliga mål för minsta bostadskapacitet och
+minsta sammanhängande obebyggda andel. Målstatusen sparas med scenariot utan att
+räknas om till en dold totalpoäng.
 
 ## Relationsgrafen
 
@@ -57,9 +86,24 @@ tillägg. Det ska inte blockera mötesversionen.
   `data/map_context`. Metadatafilen kan ersättas med miljövariabeln
   `SALEN_BOREAL_META`.
 - Inga Novusrespondenter eller andra potentiellt känsliga persondata används.
+- **WorldPop 2026 och Dalatrafik:** aktiveras under GIS-lager i den gemensamma
+  sidopanelen. Befolkning, hållplatslägen och linjesträckningar visas i kartan och
+  Projektverkstadens båda flikar. Se [databeskrivningen](data/regional/README.md)
+  för täckning, perioder och metod. Kollektivtrafikens avgångsmått gäller
+  31 augusti–6 september 2026. Paketerade data används utan externa projekt eller
+  API-nycklar vid appkörning.
+
+Återskapa de regionala leveranserna från de lokala originalen:
+
+```powershell
+& ".\.venv\Scripts\python.exe" scripts\prepare_regional_data.py
+```
 
 ## Validering
 
 ```powershell
 & ".\.venv\Scripts\python.exe" scripts\validate_app.py
+& ".\.venv\Scripts\python.exe" scripts\validate_scenario_mvp.py
+& ".\.venv\Scripts\python.exe" scripts\validate_workshop_integration.py
+& ".\.venv\Scripts\python.exe" scripts\validate_regional_layers.py
 ```

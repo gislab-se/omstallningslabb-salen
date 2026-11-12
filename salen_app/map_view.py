@@ -108,6 +108,7 @@ def build_deck(
     boreal_overlay: Mapping[str, Any] | None = None,
     study_center: Mapping[str, Any] | None = None,
     satellite_basemap: bool = False,
+    regional_layers: Mapping[str, Any] | None = None,
 ) -> pdk.Deck:
     rows = _map_rows(places, selected_id)
     for row in rows:
@@ -206,6 +207,10 @@ def build_deck(
                 auto_highlight=True,
             )
         )
+
+    if regional_layers:
+        from salen_app.regional_data import deck_layers
+        layers.extend(deck_layers(regional_layers))
 
     if show_connections:
         layers.append(

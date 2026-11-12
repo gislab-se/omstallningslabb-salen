@@ -20,6 +20,7 @@ NODE_COLORS = {
     "Service": "#DA9126",
     "GIS-lager": "#3F7D61",
     "Kartobjekt": "#D94F55",
+    "Befolkning": "#F08A37",
 }
 
 
@@ -143,6 +144,22 @@ def network_for_place(
             add_edge(node_id, "Systemutmaningar")
 
     context = data_context or {}
+    population = context.get("population", {})
+    if "Bebyggelse och boende" in selected_relations and population.get("available"):
+        count = round(population["total"])
+        status = "Modellerad befolkning; tillgänglig rastertäckning, inte besöksbeläggning"
+        add_node("population:worldpop", f"Befolkning 2026 · cirka {count:,}".replace(",", " "),
+                 "Befolkning", status, source="WorldPop R2025A/v1", status=status)
+        add_edge("population:worldpop", "Bebyggelse och boende", "Summa av originalrutor inom arbetsområdet.",
+                 "WorldPop R2025A/v1", status)
+    transit = context.get("transit", {})
+    if "Mobilitet" in selected_relations and transit.get("available"):
+        count = transit["active_stops"]
+        status = f"Tidtabellsunderlag {transit['period']}; Dalatrafik, inte realtid"
+        add_node("transit:dalatrafik", f"Hållplatslägen med avgångar · {count}", "Mobilitet", status,
+                 size=node_size_for_count(count), source="Trafiklab GTFS Regional", status=status)
+        add_edge("transit:dalatrafik", "Mobilitet", "Antal hållplatslägen med avgångar inom arbetsområdet.",
+                 "Trafiklab GTFS Regional", status)
     for item in context.get("third_places", []) if "Tredje platser" in selected_relations else []:
         node_id = f"third-place:{item['category']}"
         add_node(

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from salen_app.catalog import COLLABORATION_OPPORTUNITY, CONSORTIUM_ROLES
 from salen_app.workshop_geography import geography_summary
 
 
@@ -11,6 +12,10 @@ def build_project_card(values: Mapping[str, object]) -> str:
     indicator_lines = "\n".join(f"- {item}" for item in indicators) or "- Behöver formuleras"
     data_lines = "\n".join(f"- {item}" for item in data_needs) or "- Behöver kartläggas"
     geography_lines = geography_summary(list(values.get("geographic_features") or []))
+    role_lines = "\n".join(
+        f"- **{role['name']} ({role['role']}):** {role['contribution']}"
+        for role in CONSORTIUM_ROLES
+    )
 
     return f"""# Projektkort: {values.get('title') or 'Arbetsnamn saknas'}
 
@@ -47,11 +52,11 @@ def build_project_card(values: Mapping[str, object]) -> str:
 
 ## Konsortiets preliminära bidrag
 
-- **Kia:** fysisk planering, gestaltning och planprocess.
-- **Lablab:** landskapsanalys, samskapande och konceptutveckling – förankras gemensamt.
-- **GISlab:** geodata, rumslig analys, indikatorer, visualisering och prototyp.
-- **Behovsägare:** rådighet, data, testmiljö och genomförande.
-- **Följeforskning:** utvärdering av inkluderande omställning.
+{role_lines}
+
+{COLLABORATION_OPPORTUNITY}
+
+Behovsägare, berörda användare och eventuell följeforskning identifieras för det valda fallet.
 
 ## Öppna frågor
 

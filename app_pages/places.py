@@ -41,6 +41,7 @@ from salen_app.third_places import (
     load_third_places,
 )
 from salen_app.shared_sidebar import render_shared_sidebar
+from salen_app.regional_data import load_regional_layers, render_regional_summary
 
 
 st.caption("Sälenfjällen · geografisk projektverkstad")
@@ -54,6 +55,7 @@ with st.container(border=True, horizontal=True, vertical_alignment="center", gap
     st.caption("Välj arbetsområde och lager i verktygspanelen. Kartan och resultatet uppdateras direkt.")
 
 sidebar = render_shared_sidebar()
+regional_layers = load_regional_layers(sidebar)
 selected_id = sidebar["selected_id"]
 study_radius_km = sidebar["study_radius_km"]
 show_study_area = sidebar["show_study_area"]
@@ -277,6 +279,7 @@ with map_column:
                 boreal_overlay=boreal_overlay,
                 study_center=focused_place,
                 satellite_basemap=satellite_basemap,
+                regional_layers=regional_layers,
             ),
             height=640,
             on_select="rerun",
@@ -293,6 +296,8 @@ with map_column:
     if clicked_id and clicked_id in visible_ids and clicked_id != st.session_state.selected_place_id:
         st.session_state.selected_place_id = clicked_id
         st.rerun()
+
+    render_regional_summary(regional_layers)
 
 with detail_column:
     with st.container(height=640, border=True, key="place_information", autoscroll=False):

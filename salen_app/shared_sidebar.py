@@ -5,6 +5,7 @@ from typing import Any
 import streamlit as st
 
 from salen_app.catalog import PLACES
+from salen_app.regional_data import transit_reference_period
 from salen_app.spatial_context import BACKGROUND_LAYER_LABELS, BOREAL_LAYER_LABEL
 
 
@@ -39,7 +40,11 @@ DEFAULT_CONTEXT_LAYERS = {
 }
 
 
-def render_shared_sidebar() -> dict[str, Any]:
+def render_shared_sidebar(
+    *,
+    include_basemap: bool = False,
+    workspace_caption: str | None = None,
+) -> dict[str, Any]:
     """Render the same synchronized controls on all three geographic work pages."""
     place_names = {place["id"]: place["name"] for place in PLACES}
     kind_options = sorted({place["kind"] for place in PLACES})
@@ -47,7 +52,19 @@ def render_shared_sidebar() -> dict[str, Any]:
     with st.sidebar:
         st.caption("SÄLENFJÄLLEN · GEMENSAM ARBETSYTA")
         st.subheader(":material/tune: Kart- och grafverktyg")
-        st.caption("Valen delas mellan kartan, Sambandskartan och Projektverkstaden.")
+        st.caption(
+            workspace_caption
+            or "Valen delas mellan kartan, Sambandskartan och Projektverkstaden."
+        )
+        basemap_choice = "Karta"
+        if include_basemap:
+            basemap_choice = st.segmented_control(
+                "Bakgrundskarta",
+                ["Karta", "Satellit"],
+                default="Satellit",
+                key="shared_basemap_choice",
+                persist_state="session",
+            )
         selected_id = st.selectbox(
             "Fokuserad plats",
             options=list(place_names),
@@ -134,6 +151,20 @@ def render_shared_sidebar() -> dict[str, Any]:
                 persist_state="session",
                 help="OSM-klassning, inte faktisk permanent- eller säsongsboendeform.",
             )
+            show_worldpop = st.checkbox(
+                "Befolkning 2026 (WorldPop)", value=False, key="worldpop_population",
+                persist_state="session", help="Modellerad befolkning per originalruta. Visar inte besöksbeläggning.",
+            )
+            st.caption("Kollektivtrafik · Dalatrafik")
+            show_transit_stops = st.checkbox(
+                "Hållplatslägen", value=False, key="transit_stops", persist_state="session",
+                help="Blå: avgångar under referensveckan. Grå: inga avgångar.",
+            )
+            show_transit_routes = st.checkbox(
+                "Linjesträckningar", value=False, key="transit_routes", persist_state="session",
+                help="GTFS-sträckningar, inklusive linjevarianter. Ingen realtid.",
+            )
+            st.caption(f"Avgångsmått: {transit_reference_period()}.")
 
         with st.expander("Samband i grafen", expanded=False, icon=":material/hub:"):
             relations = st.pills(
@@ -150,7 +181,7 @@ def render_shared_sidebar() -> dict[str, Any]:
             st.badge("Version 0.1", color="green", icon=":material/construction:")
             st.caption(
                 "Projektplatser, koordinater och analyslager är diskussionsunderlag. "
-                "Verifiera geometrier, aktualitet och rättigheter före en ansökan."
+                "Källor, täckning och antaganden beskrivs på sidan Lägesbild."
             )
 
     return {
@@ -164,5 +195,9 @@ def render_shared_sidebar() -> dict[str, Any]:
         "selected_layer_labels": selected_layer_labels,
         "show_holiday_home_areas": show_holiday_home_areas,
         "show_building_use": show_building_use,
+        "show_worldpop": show_worldpop,
+        "show_transit_stops": show_transit_stops,
+        "show_transit_routes": show_transit_routes,
         "relations": relations or [],
+        "basemap_choice": basemap_choice or "Karta",
     }

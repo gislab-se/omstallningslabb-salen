@@ -6,3 +6,5 @@ shapely>=2.1,<3
 pillow>=10,<13
 folium>=0.20,<1
 streamlit-folium>=0.26,<1
+numpy>=1.26,<3
+rasterio>=1.4,<2
